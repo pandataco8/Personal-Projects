@@ -220,7 +220,8 @@
 
   function renderPipe(ins) {
     $("#pipe").replaceChildren(...STATUSES.map((s) => {
-      const list = ins.filter((e) => e.status === s.key).sort((a, b) => a.date.localeCompare(b.date));
+      // Newest first; same-day entries show the one added most recently on top.
+      const list = ins.filter((e) => e.status === s.key).sort((a, b) => b.date.localeCompare(a.date) || String(b.createdAt).localeCompare(String(a.createdAt)));
       const next = M.nextStatus(s.key);
       return el("div", { class: "col" },
         el("div", { class: "col-h" }, el("span", { class: "dot s-" + s.key, "aria-hidden": "true" }), el("span", {}, s.label),
