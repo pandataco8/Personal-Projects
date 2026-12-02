@@ -279,6 +279,7 @@
     const notes = [];
     if (mode === "connecting") notes.push("Loading your entries…");
     if (mode === "error") notes.push("Can't reach your saved entries right now. What you see may be out of date.");
+    if (mode === "unavailable") notes.push("Can't reach your saved entries, so nothing can be added or changed right now. Check your connection and that you're signed in to claude.ai, then reload the page.");
     if (store && store.kind === "local") notes.push("Entries are saved in this browser only.");
     const n = $("#notice");
     n.replaceChildren(...(notes.length ? [el("p", { class: "notice" }, notes.join(" "),
@@ -298,5 +299,5 @@
     store = s;
     store.subscribe((list) => { entries = list.filter(M.isValid); mode = "live"; render(); },
       () => { mode = "error"; render(); });
-  });
+  }).catch(() => { mode = "unavailable"; render(); });
 }
