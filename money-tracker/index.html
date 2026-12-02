@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Money Tracker</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@600;700&family=Inter:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<header class="hero band">
+  <div class="wrap hero-grid">
+    <div>
+      <div class="top">
+        <h1>Money tracker</h1>
+        <div class="months">
+          <button type="button" id="prev" aria-label="Previous month">‹</button>
+          <button type="button" id="cur" class="cur" aria-pressed="true"></button>
+          <button type="button" id="next" aria-label="Next month">›</button>
+          <button type="button" id="all" aria-pressed="false">All time</button>
+        </div>
+      </div>
+      <p class="lede" id="lede">Paid income minus spending</p>
+      <div class="verdict" id="verdict" aria-live="polite">$0.00 ahead</div>
+      <p class="sub" id="sub"></p>
+      <div class="bars">
+        <div class="bar-row"><span class="k">Earned</span><div class="track" aria-hidden="true"><div class="seg paid" id="b-paid"></div><div class="seg coming" id="b-coming"></div></div><span class="v" id="v-earned"></span></div>
+        <div class="bar-row"><span class="k">Spent</span><div class="track" aria-hidden="true"><div class="seg spent" id="b-spent"></div></div><span class="v" id="v-spent"></span></div>
+      </div>
+      <div class="figs">
+        <div><span>Paid</span><b id="f-paid"></b></div>
+        <div><span>Still coming</span><b id="f-coming"></b></div>
+        <div><span>Spent</span><b id="f-spent"></b></div>
+        <div><span>If all comes in</span><b id="f-proj"></b></div>
+      </div>
+    </div>
+
+    <form class="add" id="form" novalidate>
+      <h2 id="form-title">Add an entry</h2>
+      <div class="seg-ctl" role="group" aria-label="Entry type">
+        <button type="button" data-kind="in" aria-pressed="true">Money in</button>
+        <button type="button" data-kind="out" aria-pressed="false">Money out</button>
+      </div>
+      <div id="in-fields">
+        <span class="lbl" id="src-lbl">Where it's from</span>
+        <div class="chips" id="chips" role="group" aria-labelledby="src-lbl"></div>
+        <input id="other" placeholder="Name the source, e.g. Tutoring" maxlength="40" autocomplete="off" hidden aria-label="Other source" style="margin-top:8px">
+      </div>
+      <div id="out-fields" hidden>
+        <label class="lbl" for="desc">What did you spend on?</label>
+        <input id="desc" placeholder="e.g. Groceries at Kroger" maxlength="120" autocomplete="off">
+      </div>
+      <div class="row2">
+        <div><label class="lbl" for="amount">Amount</label><div class="amt"><span>$</span><input id="amount" inputmode="decimal" placeholder="0.00" autocomplete="off"></div></div>
+        <div><label class="lbl" for="date">Date</label><input id="date" type="date"></div>
+      </div>
+      <div id="status-wrap">
+        <span class="lbl" id="st-lbl">Status</span>
+        <div class="statuses" id="statuses" role="group" aria-labelledby="st-lbl"></div>
+      </div>
+      <div id="note-wrap"><label class="lbl" for="note">Note (optional)</label><input id="note" maxlength="120" placeholder="e.g. Saturday clinic, 2 hours" autocomplete="off"></div>
+      <p class="err" id="err" hidden></p>
+      <div class="btns">
+        <button type="submit" class="primary" id="save">Add money in</button>
+        <button type="button" class="ghost" id="cancel" hidden>Cancel</button>
+        <button type="button" class="ghost danger" id="del" hidden>Delete</button>
+      </div>
+    </form>
+  </div>
+</header>
+
+<main class="band">
+  <div id="notice"></div>
+  <div class="wrap">
+    <section aria-labelledby="pipe-h">
+      <div class="sec-head"><h2 id="pipe-h">Money coming in</h2><p>Move each job along as it gets confirmed and paid.</p></div>
+      <div class="pipe" id="pipe"></div>
+      <p class="carry" id="carry" hidden></p>
+    </section>
+    <div class="two">
+      <section aria-labelledby="src-h">
+        <div class="sec-head"><h2 id="src-h">By source</h2></div>
+        <div class="src-rows" id="sources"></div>
+        <div class="legend"><span><i style="background:var(--green-2)"></i>Paid</span><span><i style="background:repeating-linear-gradient(135deg,color-mix(in srgb,var(--green-2) 55%,transparent) 0 5px,color-mix(in srgb,var(--green-2) 20%,transparent) 5px 10px)"></i>Still coming</span></div>
+      </section>
+      <section aria-labelledby="sp-h">
+        <div class="sec-head"><h2 id="sp-h">Spending</h2><p id="sp-total"></p></div>
+        <div class="spend-tools"><input type="search" id="search" placeholder="Search spending" aria-label="Search spending"></div>
+        <ul class="spend" id="spend"></ul>
+      </section>
+    </div>
+  </div>
+</main>
+<div class="toast" id="toast" hidden role="status"><span id="toast-t"></span><button type="button" id="undo" hidden>Undo</button></div>
+
+<script src="config.js"></script>
+<script src="money.js"></script>
+<script src="store.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

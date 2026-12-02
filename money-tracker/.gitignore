@@ -1,0 +1,11 @@
+# Never commit real money data or exports
+*.json.bak
+data/
+exports/
+*.csv
+.env
+
+# Editor and OS
+.vscode/
+.DS_Store
+node_modules/
