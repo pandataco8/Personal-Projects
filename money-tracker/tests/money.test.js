@@ -58,8 +58,8 @@ test("bySource splits paid and coming, largest first", () => {
 });
 
 test("statuses move forward one step and stop at paid", () => {
-  assert.equal(M.nextStatus("scheduled"), "pending");
-  assert.equal(M.nextStatus("pending"), "awaiting");
+  assert.equal(M.nextStatus("pending"), "scheduled");
+  assert.equal(M.nextStatus("scheduled"), "awaiting");
   assert.equal(M.nextStatus("awaiting"), "paid");
   assert.equal(M.nextStatus("paid"), null);
 });

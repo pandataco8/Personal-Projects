@@ -7,7 +7,7 @@ A small web app for tracking side-job income and everyday spending, built around
 ## What it does
 
 - **Answers the question first.** The top of the page shows how far ahead or behind you are this month, counting only income that has actually been paid, and what it would be if everything still on its way comes in.
-- **Tracks income through a pipeline.** Each job moves through four statuses (Scheduled → Pending confirmation → Awaiting payment → Paid), with one tap to move it along. Unpaid income from earlier months is called out so it doesn't get forgotten.
+- **Tracks income through a pipeline.** Each job moves through four statuses (Pending confirmation → Scheduled → Awaiting payment → Paid), with one tap to move it along. Unpaid income from earlier months is called out so it doesn't get forgotten.
 - **Logs spending in plain words.** Type what you spent it on and the amount.
 - **Breaks income down by source.** Paid and still-coming amounts are shown side by side.
 - Month-by-month and all-time views, editing, delete with undo, and a layout that works on a phone.

@@ -2,8 +2,8 @@
 // Amounts are whole cents (integers) everywhere, so totals never pick up floating-point rounding errors.
 (function (root) {
   const STATUSES = [
-    { key: "scheduled", label: "Scheduled" },
     { key: "pending", label: "Pending confirmation" },
+    { key: "scheduled", label: "Scheduled" },
     { key: "awaiting", label: "Awaiting payment" },
     { key: "paid", label: "Paid" },
   ];
