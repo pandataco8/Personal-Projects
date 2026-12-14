@@ -1,0 +1,32 @@
+# Personal and secret — never commit
+private/
+.env
+.env.*
+!.env.example
+tokens*
+*token*.json
+
+# Runtime data
+*.db
+*.sqlite*
+logs/
+*.log
+exports/
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+.pytest_cache/
+.ruff_cache/
+
+# OS / editor
+.DS_Store
+.vscode/
+.idea/
+.claude/settings.local.json
+.mypy_cache/
+.coverage
+htmlcov/
+dist/
+docs/HANDOFF*.md

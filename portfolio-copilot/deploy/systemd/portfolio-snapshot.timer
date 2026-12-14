@@ -1,0 +1,12 @@
+[Unit]
+Description=Portfolio Copilot: snapshot every weekday after the US market close
+
+[Timer]
+# 20 minutes after the regular close. Holidays are skipped by the app itself;
+# early-close days (1 PM) are long closed by then.
+OnCalendar=Mon..Fri 16:20 America/New_York
+Persistent=true
+RandomizedDelaySec=120
+
+[Install]
+WantedBy=timers.target

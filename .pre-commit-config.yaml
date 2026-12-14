@@ -1,0 +1,37 @@
+# Runs on every commit in this repo. Secret checks cover all projects;
+# formatting and lint hooks only touch portfolio-copilot.
+repos:
+  - repo: https://github.com/gitleaks/gitleaks
+    rev: v8.21.2
+    hooks:
+      - id: gitleaks
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: v4.6.0
+    hooks:
+      - id: check-added-large-files
+        exclude: (^|/)uv\.lock$   # dependency lock files are large by design
+      - id: detect-private-key
+      - id: end-of-file-fixer
+        files: ^portfolio-copilot/
+      - id: trailing-whitespace
+        files: ^portfolio-copilot/
+  - repo: local
+    hooks:
+      # Use the project's own ruff so the hook and CI never disagree on versions.
+      - id: ruff
+        name: ruff (portfolio-copilot)
+        entry: uv run --project portfolio-copilot ruff check --fix
+        language: system
+        types: [python]
+        files: ^portfolio-copilot/
+      - id: ruff-format
+        name: ruff format (portfolio-copilot)
+        entry: uv run --project portfolio-copilot ruff format
+        language: system
+        types: [python]
+        files: ^portfolio-copilot/
+      - id: block-private-files
+        name: block private/runtime files
+        entry: files under private/, .env, tokens or databases must never be committed
+        language: fail
+        files: '((^|/)private/|(^|/)\.env$|token.*\.json$|\.db$|\.sqlite)'

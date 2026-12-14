@@ -1,0 +1,13 @@
+[Unit]
+Description=Portfolio Copilot: daily read-only snapshot and policy checks
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+WorkingDirectory=@PROJECT_DIR@
+ExecStart=@PROJECT_DIR@/.venv/bin/python src/cli.py snapshot --notify
+ExecStart=@PROJECT_DIR@/.venv/bin/python src/cli.py analyze --notify
+# New files (database, refreshed token) are owner-only.
+UMask=0077
+NoNewPrivileges=true

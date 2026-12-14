@@ -1,0 +1,12 @@
+[Unit]
+Description=Portfolio Copilot: weekly memo to Discord
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+WorkingDirectory=@PROJECT_DIR@
+ExecStart=@PROJECT_DIR@/.venv/bin/python src/cli.py weekly-memo --post
+# New files are owner-only.
+UMask=0077
+NoNewPrivileges=true

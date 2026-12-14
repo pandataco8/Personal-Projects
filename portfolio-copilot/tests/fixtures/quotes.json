@@ -1,0 +1,8 @@
+{
+  "ACME": {
+    "assetMainType": "EQUITY",
+    "symbol": "ACME",
+    "quote": {"lastPrice": 130.0, "closePrice": 128.5, "netChange": 1.5, "netPercentChange": 1.167, "52WeekHigh": 190.0, "52WeekLow": 110.0}
+  },
+  "NOPE": {"description": "Symbol not found", "errors": {"invalidSymbols": ["NOPE"]}}
+}

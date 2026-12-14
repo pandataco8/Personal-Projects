@@ -1,0 +1,66 @@
+# Example Investment Policy Statement (generic values, not anyone's real plan).
+# Copy to private/ips.yaml and edit. Every agent judges recommendations against it.
+# Loading is strict: unknown keys or invalid values are rejected.
+version: 1
+
+profile:
+  horizon: decades
+  drawdown_policy: hold_or_buy        # large drops = context or buying opportunity
+  bias: no_action_is_normal
+
+holdings:
+  allowed: [stocks, etfs, money_market]
+  bonds: some
+  target_allocation:                  # or: none
+    us_stocks: 60
+    international_stocks: 30
+    bonds: 5
+    cash: 5
+  concentration_limits:               # or: none (memo still shows each holding's %)
+    single_stock: 10
+    single_etf: 40
+  rebalancing: drift_band_5pct        # or: none
+
+options:
+  allowed_strategies: []              # any of: cash_secured_put, covered_call ([] = no options)
+  max_expiration_months: 12
+  accounts: [taxable]
+  min_put_cash_coverage_pct: 100      # must be >= 100
+  never: [buying_options, spreads, naked_calls, margin, short_stock]
+  alerts:
+    cash_coverage_below_100: true
+    expiration_reminder_days: 30
+    early_assignment_risk: true
+    assignment_detected: true
+    covered_call_check: true
+
+contributions:
+  approx_monthly_usd: 500
+  order: [roth_ira, taxable]          # fill tax-advantaged room first
+  roth_annual_limit_usd:              # check the current IRS limit each year
+    2026: 7500
+  suggestions: none                   # or: proportional, buy_the_dip, put_collateral
+
+alerts:
+  framing: context_or_opportunity     # required: never a sell signal
+  holding_daily_drop_pct: 10
+  holding_below_52w_high_pct: 30
+  portfolio_below_peak_pct: 15
+  max_alerts_per_holding_per_day: 1
+
+tax:
+  wash_sale_warnings: true            # required, checked across all accounts
+  holding_period_reminders:
+    enabled: true
+    days_before_one_year: 30
+  tax_loss_harvesting:
+    enabled: false
+    min_loss_usd: 500
+  year_end_summary:
+    enabled: true
+    month: 12
+
+schedule:                             # America/New_York
+  weekly_memo: {day: sunday, time: "18:00"}
+  monthly_report: {day_of_month: 1}
+  quarterly_review: true
