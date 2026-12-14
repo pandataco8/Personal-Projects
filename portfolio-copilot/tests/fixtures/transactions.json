@@ -1,0 +1,27 @@
+[
+  {
+    "activityId": 90000001,
+    "time": "2026-03-02T15:30:00+0000",
+    "accountNumber": "11112222",
+    "type": "TRADE",
+    "status": "VALID",
+    "description": "SYNTHETIC BUY",
+    "netAmount": -600.0,
+    "transferItems": [
+      {"instrument": {"assetType": "CURRENCY", "symbol": "CURRENCY_USD"}, "amount": 0.0, "cost": 0.0},
+      {"instrument": {"assetType": "EQUITY", "symbol": "ACME", "cusip": "000000002"}, "amount": 4.0, "price": 150.0, "cost": -600.0, "positionEffect": "OPENING"}
+    ]
+  },
+  {
+    "activityId": 90000002,
+    "time": "2026-03-15T12:00:00+0000",
+    "accountNumber": "11112222",
+    "type": "ACH_RECEIPT",
+    "status": "VALID",
+    "description": "SYNTHETIC DEPOSIT",
+    "netAmount": 1000.0,
+    "transferItems": [
+      {"instrument": {"assetType": "CURRENCY", "symbol": "CURRENCY_USD"}, "amount": 1000.0}
+    ]
+  }
+]

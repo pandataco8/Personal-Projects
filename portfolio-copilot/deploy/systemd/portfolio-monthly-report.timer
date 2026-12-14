@@ -1,0 +1,10 @@
+[Unit]
+Description=Portfolio Copilot: monthly report on the 1st
+
+[Timer]
+# Keep in sync with schedule.monthly_report.day_of_month in the IPS (default 1).
+OnCalendar=*-*-01 09:00 America/New_York
+Persistent=true
+
+[Install]
+WantedBy=timers.target

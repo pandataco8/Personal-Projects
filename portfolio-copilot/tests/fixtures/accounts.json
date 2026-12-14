@@ -1,0 +1,49 @@
+[
+  {
+    "securitiesAccount": {
+      "type": "MARGIN",
+      "accountNumber": "11112222",
+      "roundTrips": 0,
+      "isDayTrader": false,
+      "positions": [
+        {
+          "shortQuantity": 0.0,
+          "averagePrice": 400.0,
+          "currentDayProfitLoss": -12.5,
+          "longQuantity": 10.0,
+          "marketValue": 4500.0,
+          "longOpenProfitLoss": 500.0,
+          "instrument": {"assetType": "COLLECTIVE_INVESTMENT", "cusip": "000000001", "symbol": "FAKEETF", "description": "SYNTHETIC TOTAL MARKET ETF", "type": "EXCHANGE_TRADED_FUND"}
+        },
+        {
+          "shortQuantity": 0.0,
+          "averagePrice": 150.0,
+          "currentDayProfitLoss": 3.0,
+          "longQuantity": 4.0,
+          "marketValue": 520.0,
+          "longOpenProfitLoss": -80.0,
+          "instrument": {"assetType": "EQUITY", "cusip": "000000002", "symbol": "ACME"}
+        }
+      ],
+      "currentBalances": {"cashBalance": 250.0, "liquidationValue": 5270.0, "moneyMarketFund": 0.0}
+    },
+    "aggregatedBalance": {"currentLiquidationValue": 5270.0, "liquidationValue": 5270.0}
+  },
+  {
+    "securitiesAccount": {
+      "type": "CASH",
+      "accountNumber": "33334444",
+      "positions": [
+        {
+          "shortQuantity": 0.0,
+          "averagePrice": 90.0,
+          "currentDayProfitLoss": 0.0,
+          "longQuantity": 20.0,
+          "marketValue": 2000.0,
+          "instrument": {"assetType": "COLLECTIVE_INVESTMENT", "cusip": "000000003", "symbol": "FAKEINTL"}
+        }
+      ],
+      "currentBalances": {"cashBalance": 100.0, "liquidationValue": 2100.0}
+    }
+  }
+]

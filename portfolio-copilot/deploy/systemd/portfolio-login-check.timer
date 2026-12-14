@@ -1,0 +1,10 @@
+[Unit]
+Description=Portfolio Copilot: check the Schwab login twice a day
+
+[Timer]
+# Reminds in #system from day 6 until you log in again.
+OnCalendar=*-*-* 09,19:00 America/New_York
+Persistent=true
+
+[Install]
+WantedBy=timers.target

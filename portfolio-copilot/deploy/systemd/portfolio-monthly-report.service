@@ -1,0 +1,13 @@
+[Unit]
+Description=Portfolio Copilot: monthly report (Roth room, deposits, review)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+WorkingDirectory=@PROJECT_DIR@
+ExecStart=@PROJECT_DIR@/.venv/bin/python src/cli.py monthly-report --post
+# Exit code 1 means "Schwab login needed" and is already reported in Discord.
+SuccessExitStatus=1
+UMask=0077
+NoNewPrivileges=true

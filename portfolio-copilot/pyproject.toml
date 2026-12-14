@@ -1,0 +1,48 @@
+[project]
+name = "portfolio-copilot"
+version = "0.1.0"
+description = "Read-only, multi-agent portfolio copilot for long-term investors (Schwab + Discord)."
+readme = "README.md"
+license = { file = "LICENSE" }
+requires-python = ">=3.12"
+dependencies = [
+    "schwab-py>=1.6,<2.0",
+    "python-dotenv>=1.0",
+    "pandas-market-calendars>=4.4",
+    "discord-py>=2.4",
+    "tzdata>=2024.1",
+    "pyyaml>=6",
+    "anthropic>=1.0",
+]
+
+[dependency-groups]
+dev = [
+    "pytest>=8",
+    "ruff>=0.6",
+    "mypy>=1.11",
+    "pre-commit>=3.8",
+    "types-pyyaml>=6.0.12.20261206",
+]
+
+[tool.uv]
+package = false
+
+[tool.pytest.ini_options]
+pythonpath = ["src"]
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+src = ["src", "tests"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "SIM", "RUF"]
+
+[tool.mypy]
+python_version = "3.12"
+mypy_path = "src"
+explicit_package_bases = true
+strict = true
+ignore_missing_imports = true
+files = ["src"]

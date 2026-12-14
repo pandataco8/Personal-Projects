@@ -1,0 +1,9 @@
+[Unit]
+Description=Portfolio Copilot: weekly memo every Sunday evening
+
+[Timer]
+OnCalendar=Sun 18:00 America/New_York
+Persistent=true
+
+[Install]
+WantedBy=timers.target

@@ -1,0 +1,19 @@
+# Example manual corrections for the contribution planner (synthetic values).
+# Copy to private/contributions.yaml only if you need corrections; the file is optional.
+#
+# Use an adjustment when:
+#  - a January-April deposit to the Roth was designated for the PREVIOUS tax year
+#    and Schwab's description doesn't say so (set activity_id to re-designate it), or
+#  - you contributed somewhere this tool can't see (e.g. another broker; omit activity_id).
+adjustments:
+  - date: 2027-02-10
+    account: Roth            # account alias from SCHWAB_ACCOUNT_LABELS
+    amount: 1000
+    tax_year: 2026
+    activity_id: "12345"     # the Schwab transaction to re-designate
+    note: designated for 2026 when contributed
+  - date: 2026-03-01
+    account: Roth
+    amount: 500
+    tax_year: 2026
+    note: contributed at a previous broker
