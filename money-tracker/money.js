@@ -62,7 +62,33 @@
     return i >= 0 && i < STATUSES.length - 1 ? STATUSES[i + 1].key : null;
   }
 
-  const api = { STATUSES, toCents, isValid, inPeriod, summarize, unpaidBefore, bySource, nextStatus };
+  // A bank charges file (saved by bank-import/fetch.js) -> the money-out entries to add.
+  // Skips charges already imported (same importId), so importing the same file twice is safe.
+  function planBankImport(entries, file) {
+    if (!file || file.format !== "money-tracker-bank-charges" || file.version !== 1 || !Array.isArray(file.charges)) {
+      return { error: "That isn't a bank charges file from the bank import." };
+    }
+    const seen = new Set(entries.filter((e) => e.importId).map((e) => e.importId));
+    const toAdd = [];
+    let skipped = 0;
+    let invalid = 0;
+    for (const c of file.charges) {
+      const entry = {
+        kind: "out",
+        desc: String((c && c.desc) || "").trim().slice(0, 120),
+        amount: c && c.amount,
+        date: c && c.date,
+        importId: c && c.importId,
+      };
+      if (typeof entry.importId !== "string" || !entry.importId || !entry.desc || !isValid(entry)) { invalid += 1; continue; }
+      if (seen.has(entry.importId)) { skipped += 1; continue; }
+      seen.add(entry.importId);
+      toAdd.push(entry);
+    }
+    return { toAdd, skipped, invalid };
+  }
+
+  const api = { STATUSES, toCents, isValid, inPeriod, summarize, unpaidBefore, bySource, nextStatus, planBankImport };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.Money = api;
 })(typeof globalThis !== "undefined" ? globalThis : this);

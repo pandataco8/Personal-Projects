@@ -44,7 +44,7 @@
       </div>
       <div id="in-fields">
         <span class="lbl" id="src-lbl">Where it's from</span>
-        <div class="chips" id="chips" role="group" aria-labelledby="src-lbl"></div>
+        <div class="chip-groups" id="chips" role="group" aria-labelledby="src-lbl"></div>
         <input id="other" placeholder="Name the source, e.g. Tutoring" maxlength="40" autocomplete="off" hidden aria-label="Other source" style="margin-top:8px">
       </div>
       <div id="out-fields" hidden>
@@ -86,7 +86,7 @@
       </section>
       <section aria-labelledby="sp-h">
         <div class="sec-head"><h2 id="sp-h">Spending</h2><p id="sp-total"></p></div>
-        <div class="spend-tools"><input type="search" id="search" placeholder="Search spending" aria-label="Search spending"></div>
+        <div class="spend-tools"><input type="search" id="search" placeholder="Search spending" aria-label="Search spending"><button type="button" class="ghost" id="import-bank" title="Add charges saved by the bank import on your Mac">Import bank charges</button><input type="file" id="import-file" accept=".json,application/json" hidden></div>
         <ul class="spend" id="spend"></ul>
       </section>
     </div>
@@ -95,6 +95,8 @@
 <div class="toast" id="toast" hidden role="status"><span id="toast-t"></span><button type="button" id="undo" hidden>Undo</button></div>
 
 <script src="config.js"></script>
+<script src="config.local.js"></script><!-- optional, git-ignored: your own sources -->
+
 <script src="money.js"></script>
 <script src="store.js"></script>
 <script src="app.js"></script>

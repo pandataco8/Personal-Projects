@@ -1,10 +1,19 @@
 // UI for the tracker. Money math lives in money.js, storage in store.js, your sources in config.js.
 {
   const M = window.Money;
-  const SOURCES = (window.TRACKER_CONFIG && window.TRACKER_CONFIG.sources) || [];
+  const CFG = window.TRACKER_CONFIG || {};
+  // Sources can be grouped into categories, shown as headed groups of buttons:
+  //   categories: [{ name: "Work", sources: ["Bonus", "Overtime"] }, ...]
+  // A flat `sources` list still works and shows one group without a heading.
+  const CATEGORIES = Array.isArray(CFG.categories) && CFG.categories.length
+    ? CFG.categories.map((c) => ({ name: String((c && c.name) || ""), sources: ((c && c.sources) || []).map(String) }))
+    : [{ name: "", sources: (CFG.sources || []).map(String) }];
+  const SOURCES = CATEGORIES.flatMap((c) => c.sources);
   const STATUSES = M.STATUSES;
   const LABEL = Object.fromEntries(STATUSES.map((s) => [s.key, s.label]));
   const OTHER = "__other";
+  // Set allowOther: false in your config to hide the "Other…" chip and use only your listed sources.
+  const ALLOW_OTHER = !(window.TRACKER_CONFIG && window.TRACKER_CONFIG.allowOther === false);
   const usd = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" });
   const fmt = (c) => usd.format((c || 0) / 100);
   const $ = (s) => document.querySelector(s);
@@ -36,6 +45,7 @@
   let source = SOURCES[0] || OTHER;
   let status = "scheduled";
   let editing = null;
+  let editSource = null; // the source of the money-in entry being edited, if any
   let query = "";
   const period = () => (allTime ? null : month);
 
@@ -85,6 +95,8 @@
 
   // ---- form -------------------------------------------------------------
   function knownSources() {
+    // Without "Other…", only your listed sources, plus the source of an older entry while you edit it.
+    if (!ALLOW_OTHER) return editSource && !SOURCES.includes(editSource) ? [...SOURCES, editSource] : SOURCES;
     const extra = [...new Set(entries.filter((e) => e.kind === "in" && e.source && !SOURCES.includes(e.source)).map((e) => e.source))].sort();
     return [...SOURCES, ...extra];
   }
@@ -98,8 +110,16 @@
     $("#status-wrap").hidden = kind !== "in";
     $("#note-wrap").hidden = kind !== "in";
     $("#out-fields").hidden = kind !== "out";
-    $("#chips").replaceChildren(...knownSources().map((s) => el("button", { type: "button", "aria-pressed": String(source === s), onclick: () => { source = s; renderForm(); } }, s)),
-      el("button", { type: "button", "aria-pressed": String(source === OTHER), onclick: () => { source = OTHER; renderForm(); $("#other").focus(); } }, "Other…"));
+    const chip = (s) => el("button", { type: "button", "aria-pressed": String(source === s), onclick: () => { source = s; renderForm(); } }, s);
+    const groups = CATEGORIES.filter((c) => c.sources.length).map((c) =>
+      el("div", { class: "chip-group", role: "group", "aria-label": c.name || "Sources" },
+        c.name ? el("span", { class: "chip-cat" }, c.name) : null,
+        el("div", { class: "chips" }, ...c.sources.map(chip))));
+    // Sources not in your config (typed with "Other…", or an older entry being edited) go last.
+    const tail = knownSources().filter((s) => !SOURCES.includes(s)).map(chip);
+    if (ALLOW_OTHER) tail.push(el("button", { type: "button", "aria-pressed": String(source === OTHER), onclick: () => { source = OTHER; renderForm(); $("#other").focus(); } }, "Other…"));
+    if (tail.length) groups.push(el("div", { class: "chip-group" }, el("div", { class: "chips" }, ...tail)));
+    $("#chips").replaceChildren(...groups);
     $("#other").hidden = source !== OTHER;
     $("#statuses").replaceChildren(...STATUSES.map((s) => el("button", { type: "button", class: "s-" + s.key, "aria-pressed": String(status === s.key), onclick: () => { status = s.key; renderForm(); } },
       el("span", { class: "dot", "aria-hidden": "true" }), el("span", { class: "t" }, s.label))));
@@ -110,6 +130,8 @@
   }
   function resetForm() {
     editing = null;
+    editSource = null;
+    if (!knownSources().includes(source) && !(ALLOW_OTHER && source === OTHER)) source = SOURCES[0] || OTHER;
     $("#amount").value = ""; $("#desc").value = ""; $("#note").value = ""; $("#other").value = "";
     $("#date").value = isoDay(new Date());
     $("#err").hidden = true;
@@ -122,8 +144,10 @@
     $("#date").value = e.date;
     $("#err").hidden = true;
     if (e.kind === "in") {
+      editSource = e.source || null;
       if (knownSources().includes(e.source)) { source = e.source; $("#other").value = ""; }
-      else { source = OTHER; $("#other").value = e.source || ""; }
+      else if (ALLOW_OTHER) { source = OTHER; $("#other").value = e.source || ""; }
+      else { source = SOURCES[0] || OTHER; $("#other").value = ""; }
       status = LABEL[e.status] ? e.status : "scheduled";
       $("#note").value = e.note || "";
     } else {
@@ -292,6 +316,33 @@
   $("#cur").addEventListener("click", () => { allTime = false; render(); });
   $("#all").addEventListener("click", () => { allTime = !allTime; render(); });
   $("#search").addEventListener("input", (e) => { query = e.target.value; render(); });
+
+  // ---- bank import: charges saved by bank-import/fetch.js on your Mac ----------
+  async function importBankFile(file) {
+    if (mode !== "live") { toast("Your entries are still loading. Try again in a moment."); return; }
+    let data;
+    try { data = JSON.parse(await file.text()); } catch { toast("That file isn't a bank charges file."); return; }
+    const plan = M.planBankImport(entries, data);
+    if (plan.error) { toast(plan.error); return; }
+    const now = new Date().toISOString();
+    let added = 0;
+    try {
+      for (const e of plan.toAdd) { await put(null, { ...e, createdAt: now, updatedAt: now }); added += 1; }
+    } catch {
+      toast(`Added ${added}, then couldn't save the rest. Import the file again; nothing will be added twice.`);
+      return;
+    }
+    const parts = [added ? `Added ${added} bank charge${added === 1 ? "" : "s"}` : "No new bank charges"];
+    if (plan.skipped) parts.push(`${plan.skipped} already imported`);
+    if (plan.invalid) parts.push(`${plan.invalid} couldn't be read`);
+    toast(parts.join(", ") + ".");
+  }
+  $("#import-bank").addEventListener("click", () => $("#import-file").click());
+  $("#import-file").addEventListener("change", (ev) => {
+    const f = ev.target.files && ev.target.files[0];
+    ev.target.value = ""; // allow picking the same file again later
+    if (f) importBankFile(f);
+  });
 
   resetForm();
   render();

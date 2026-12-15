@@ -1,0 +1,11 @@
+{
+  "account": "Example Bank",
+  "stores": [
+    "Uniqlo",
+    "H&M",
+    { "name": "Old Navy", "match": ["OLDNAVY"] },
+    { "name": "Nordstrom", "match": ["NORDSTROM RACK", "NORDSTROMRACK"] }
+  ],
+  "days": 30,
+  "outputFile": "~/Downloads/money-tracker-bank-charges.json"
+}
