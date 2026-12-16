@@ -9,3 +9,15 @@ exports/
 .vscode/
 .DS_Store
 node_modules/
+
+# Your own sources (see config.local.js); never commit
+config.local.js
+
+# Private planning notes (name real banks/accounts); never commit
+docs/HANDOFF*.md
+
+# Bank import: credentials, your store list, run state and logs; never commit
+bank-import/.env
+bank-import/config.local.json
+bank-import/state.json
+bank-import/logs/

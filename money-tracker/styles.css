@@ -57,6 +57,8 @@ h1,h2,h3{font-family:"Inter Tight",Inter,sans-serif;margin:0;line-height:1.1;tex
 .seg-ctl button[aria-pressed=true][data-kind=out]{background:var(--coral);color:#2a0d07}
 .lbl{display:block;font-size:13px;font-weight:600;color:var(--muted);margin-bottom:6px}
 .chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip-groups{display:grid;gap:12px}
+.chip-cat{display:block;font-size:12px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:var(--muted);margin-bottom:6px}
 .chips button{border:1px solid var(--line);background:var(--field);border-radius:999px;min-height:40px;padding:0 14px;cursor:pointer;font-size:15px}
 .chips button[aria-pressed=true]{border-color:var(--green-2);background:color-mix(in srgb,var(--green-2) 14%,transparent);color:var(--green-2);font-weight:600}
 input,select{width:100%;min-height:44px;border:1px solid var(--line);border-radius:9px;padding:8px 11px;background:var(--field);font-size:16px}
