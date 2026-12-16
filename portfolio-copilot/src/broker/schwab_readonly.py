@@ -14,7 +14,7 @@ from __future__ import annotations
 import json
 import time
 import warnings
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
@@ -33,6 +33,7 @@ from models.portfolio import (
     Quote,
     Transaction,
 )
+from observability import runlog
 
 TOKEN_LIFETIME_DAYS = 7
 MAX_TRANSACTION_WINDOW = timedelta(days=365)
@@ -118,10 +119,15 @@ class SchwabReadOnlyBroker:
 
     # -- helpers -----------------------------------------------------------
 
-    def __call(self, name: str, response: _Response) -> Any:
-        if not 200 <= response.status_code < 300:
-            raise SchwabError(f"Schwab {name} failed with HTTP {response.status_code}")
-        return response.json()
+    def __call(self, name: str, request: Callable[[], _Response]) -> Any:
+        # Timed and logged (endpoint, latency, HTTP status). The response body is never
+        # logged: it holds balances and positions, which the snapshot database stores.
+        with runlog.current().timed("schwab_call", endpoint=name) as info:
+            response = request()
+            info["http_status"] = response.status_code
+            if not 200 <= response.status_code < 300:
+                raise SchwabError(f"Schwab {name} failed with HTTP {response.status_code}")
+            return response.json()
 
     def __label_for(self, account_number: str) -> AccountLabel:
         suffix = str(account_number)[-LABEL_DIGITS:]
@@ -129,7 +135,7 @@ class SchwabReadOnlyBroker:
 
     def __hashes(self) -> dict[str, str]:
         if self.__hash_by_alias is None:
-            rows = self.__call("get_account_numbers", self.__client.get_account_numbers())
+            rows = self.__call("get_account_numbers", lambda: self.__client.get_account_numbers())
             self.__hash_by_alias = {
                 self.__label_for(row["accountNumber"]).alias: row["hashValue"] for row in rows
             }
@@ -145,7 +151,7 @@ class SchwabReadOnlyBroker:
 
     def get_accounts(self) -> list[Account]:
         fields = _positions_field()
-        payload = self.__call("get_accounts", self.__client.get_accounts(fields=fields))
+        payload = self.__call("get_accounts", lambda: self.__client.get_accounts(fields=fields))
         return [self.__parse_account(item["securitiesAccount"]) for item in payload]
 
     def __parse_account(self, raw: Mapping[str, Any]) -> Account:
@@ -186,7 +192,7 @@ class SchwabReadOnlyBroker:
         account_hash = self.__hash_for(account_alias)
         payload = self.__call(
             "get_transactions",
-            self.__client.get_transactions(account_hash, start_date=start, end_date=end),
+            lambda: self.__client.get_transactions(account_hash, start_date=start, end_date=end),
         )
         return [self.__parse_transaction(account_alias, t) for t in payload]
 
@@ -215,7 +221,7 @@ class SchwabReadOnlyBroker:
     def get_quotes(self, symbols: Sequence[str]) -> dict[str, Quote]:
         if not symbols:
             return {}
-        payload = self.__call("get_quotes", self.__client.get_quotes(list(symbols)))
+        payload = self.__call("get_quotes", lambda: self.__client.get_quotes(list(symbols)))
         quotes: dict[str, Quote] = {}
         for symbol, body in payload.items():
             q = body.get("quote")
@@ -235,7 +241,7 @@ class SchwabReadOnlyBroker:
     def get_daily_history(self, symbol: str, start: datetime, end: datetime) -> list[Candle]:
         payload = self.__call(
             "get_price_history",
-            self.__client.get_price_history_every_day(
+            lambda: self.__client.get_price_history_every_day(
                 symbol, start_datetime=start, end_datetime=end
             ),
         )
@@ -256,7 +262,7 @@ class SchwabReadOnlyBroker:
             return []
         payload = self.__call(
             "get_instruments",
-            self.__client.get_instruments(list(symbols), _symbol_search_projection()),
+            lambda: self.__client.get_instruments(list(symbols), _symbol_search_projection()),
         )
         return [
             Instrument(
@@ -272,7 +278,7 @@ class SchwabReadOnlyBroker:
     def get_market_hours(self, day: date) -> MarketHours:
         payload = self.__call(
             "get_market_hours",
-            self.__client.get_market_hours(_equity_market(), date=day),
+            lambda: self.__client.get_market_hours(_equity_market(), date=day),
         )
         session = next(iter(payload.get("equity", {}).values()), None)
         if session is None:

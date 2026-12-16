@@ -15,6 +15,7 @@ from enum import StrEnum
 from typing import Protocol
 
 from notify.redact import redact
+from observability import runlog
 
 DISCORD_LIMIT = 2000
 
@@ -63,7 +64,11 @@ class DiscordNotifier:
         if channel_id is None:
             raise RuntimeError(f"no Discord channel configured for #{channel.value}")
         chunks = split_message(redact(text))
-        await self._transport.send(channel_id, chunks)
+        # Logged: channel, number of parts, characters, latency, status. Not the text.
+        with runlog.current().timed(
+            "discord_post", channel=channel.value, parts=len(chunks), chars=sum(map(len, chunks))
+        ):
+            await self._transport.send(channel_id, chunks)
         return chunks
 
 
