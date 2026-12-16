@@ -9,6 +9,7 @@
     uv run python src/cli.py analyze    # check the latest snapshot against your policy
     uv run python src/cli.py weekly-memo  # preview the weekly memo (--post to send)
     uv run python src/cli.py monthly-report  # Roth room and deposits (--post to send)
+    uv run python src/cli.py runs       # recent runs and this month's AI spend
 
 Holdings and balances print only to your terminal. Discord messages from these
 commands are status only (no balances), redacted, and sent to #system.
@@ -20,7 +21,7 @@ import argparse
 import asyncio
 import os
 import sys
-from datetime import datetime
+from datetime import UTC, datetime
 from decimal import Decimal
 
 from agents.contributions import classify_deposits, contribution_status, load_adjustments
@@ -50,6 +51,8 @@ from notify.messages import (
     online_message,
     snapshot_message,
 )
+from observability.runlog import read_events, start_run
+from observability.summary import month_llm_spend, summarize_runs
 from signals.portfolio_checks import Analysis, Finding, Severity, analyze
 
 
@@ -379,6 +382,26 @@ def cmd_monthly_report(
     return 0
 
 
+def cmd_runs(settings: Settings, *, limit: int) -> int:
+    events = read_events(settings.run_log_path)
+    if not events:
+        print(f"No runs logged yet ({settings.run_log_path}).")
+        return 0
+    print(f"{'started (UTC)':<20} {'command':<15} {'status':<9} {'secs':>6} {'AI $':>7}  calls")
+    for r in summarize_runs(events)[:limit]:
+        secs = f"{r.duration_ms / 1000:.1f}" if r.duration_ms is not None else "-"
+        calls = ", ".join(f"{k.removesuffix('_call').removesuffix('_post')} {n}"
+                          for k, n in sorted(r.counts.items()))  # fmt: skip
+        line = (
+            f"{r.started[:19].replace('T', ' '):<20} {r.command:<15} {r.status:<9} "
+            f"{secs:>6} {r.llm_cost_usd:>7.3f}  {calls}"
+        )
+        print(line + (f"  ⚠ {'; '.join(r.errors)}" if r.errors else ""))
+    spend, n = month_llm_spend(events, datetime.now(UTC))
+    print(f"\nAI spend this month: ${spend:.3f} across {n} call(s). Log: {settings.run_log_path}")
+    return 0
+
+
 def cmd_snapshots(settings: Settings) -> int:
     if not settings.snapshot_db_path.exists():
         print("No snapshots yet. Run: uv run python src/cli.py snapshot")
@@ -424,8 +447,20 @@ def main(argv: list[str] | None = None) -> int:
     memo.add_argument("--no-ai", action="store_true", help="facts only; no API call")
     an = sub.add_parser("analyze", help="check the latest snapshot against your policy")
     an.add_argument("--notify", action="store_true", help="post new alerts to #alerts")
+    runs = sub.add_parser("runs", help="recent runs and this month's AI spend (from the run log)")
+    runs.add_argument("-n", type=int, default=15, help="how many runs to show")
     args = parser.parse_args(argv)
     settings = Settings.from_env()
+    if args.command == "runs":
+        return cmd_runs(settings, limit=args.n)
+    # Every other command is a logged run: one run ID ties its Schwab, Claude and Discord calls.
+    details = {k: v for k, v in vars(args).items() if k != "command" and v not in (None, False)}
+    with start_run(settings.run_log_path, args.command, **details) as run:
+        run.exit_code = _dispatch(args, settings)
+    return run.exit_code
+
+
+def _dispatch(args: argparse.Namespace, settings: Settings) -> int:
     if args.command == "login":
         return cmd_login(settings)
     if args.command == "snapshot":

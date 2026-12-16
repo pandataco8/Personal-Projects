@@ -31,6 +31,7 @@ class Settings:
     orders_enabled: bool
     ips_path: Path = Path("private/ips.yaml")
     contributions_path: Path = Path("private/contributions.yaml")
+    run_log_path: Path = Path("private/logs/runs.jsonl")
     discord_bot_token: str = field(default="", repr=False)
     discord_channels: dict[str, int] = field(default_factory=dict)
 
@@ -61,6 +62,7 @@ class Settings:
             contributions_path=Path(
                 os.environ.get("CONTRIBUTIONS_PATH", "private/contributions.yaml")
             ),
+            run_log_path=Path(os.environ.get("RUN_LOG_PATH", "private/logs/runs.jsonl")),
             discord_bot_token=os.environ.get("DISCORD_BOT_TOKEN", "").strip(),
             discord_channels=_discord_channels(),
         )

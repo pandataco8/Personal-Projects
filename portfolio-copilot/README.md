@@ -94,6 +94,7 @@ uv run python src/cli.py analyze            # check the latest snapshot against 
 uv run python src/cli.py analyze --notify   # also post new alerts to #alerts
 uv run python src/cli.py weekly-memo        # preview the weekly memo (--post to send, --no-ai for facts only)
 uv run python src/cli.py monthly-report     # Roth room, deposits, next deposit (--post to send)
+uv run python src/cli.py runs               # recent runs and this month's AI spend
 ```
 
 The analyzer (`src/signals/`, plain Python, no LLM) checks each snapshot
@@ -114,6 +115,12 @@ transaction history and tracks Roth IRA contributions per tax year against
 the IPS limit, including January-April deposits designated for the previous
 year (Schwab labels, or manual corrections in `private/contributions.yaml`;
 see `config/contributions.example.yaml`). Going over the limit raises an alert.
+
+Every command is logged as a *run* in `private/logs/runs.jsonl` (JSON Lines,
+owner-only, kept 90 days): each Schwab call (endpoint, latency, status; never
+the data), the Claude call (model, input facts, output text, tokens, cost,
+latency) and each Discord post (channel and size; never the text), tied
+together by a run ID. `runs` summarizes recent runs and this month's AI spend.
 
 Discord status messages never include balances or holdings. Every outgoing
 message is passed through a redaction filter (long digit runs masked to the

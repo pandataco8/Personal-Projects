@@ -1,1 +1,4 @@
 .DS_Store
+
+# Private planning notes; never commit
+/HANDOFF*.md
