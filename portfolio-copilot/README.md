@@ -91,7 +91,7 @@ uv run python src/cli.py snapshot --notify  # post to #system only if something 
 uv run python src/cli.py login-check --notify  # remind in #system from day 6 of the login
 uv run python src/cli.py discord-test       # post "online" to #system
 uv run python src/cli.py analyze            # check the latest snapshot against your IPS
-uv run python src/cli.py analyze --notify   # also post new alerts to #alerts
+uv run python src/cli.py analyze --notify   # post new alerts to #alerts and the close summary to #daily
 uv run python src/cli.py weekly-memo        # preview the weekly memo (--post to send, --no-ai for facts only)
 uv run python src/cli.py monthly-report     # Roth room, deposits, next deposit (--post to send)
 uv run python src/cli.py runs               # recent runs and this month's AI spend

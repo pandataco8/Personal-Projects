@@ -5,7 +5,7 @@ the only network traffic is outbound HTTPS to Schwab and Discord.
 
 | Timer | When (US Eastern) | What it does |
 |---|---|---|
-| `portfolio-snapshot` | Mon–Fri 16:20 | Saves the daily snapshot, then checks it against your policy. Holidays are skipped. New alerts go to `#alerts`; `#system` hears only about failures or an expired login. |
+| `portfolio-snapshot` | Mon–Fri 16:20 | Saves the daily snapshot, then checks it against your policy. Holidays are skipped. A close summary (account values and the day's change, with any triggered rules marked urgent) goes to `#daily`; new alerts also go to `#alerts`; `#system` hears only about failures or an expired login. |
 | `portfolio-weekly-memo` | Sun 18:00 | Posts the weekly memo to `#weekly-memo` (needs `ANTHROPIC_API_KEY` in `.env`; falls back to facts only without it). |
 | `portfolio-monthly-report` | 1st of the month, 09:00 | Posts Roth room, last month's deposits and a short review to `#monthly-plan`. |
 | `portfolio-login-check` | Daily 09:00 and 19:00 | From day 6 of the 7-day Schwab login, posts a reminder to `#system` until you log in again. |

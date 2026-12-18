@@ -70,6 +70,7 @@ class Settings:
 
 DISCORD_CHANNEL_VARS = {
     "alerts": "DISCORD_CHANNEL_ALERTS",
+    "daily": "DISCORD_CHANNEL_DAILY",
     "weekly_memo": "DISCORD_CHANNEL_WEEKLY_MEMO",
     "monthly_plan": "DISCORD_CHANNEL_MONTHLY_PLAN",
     "system": "DISCORD_CHANNEL_SYSTEM",

@@ -22,6 +22,7 @@ DISCORD_LIMIT = 2000
 
 class Channel(StrEnum):
     ALERTS = "alerts"
+    DAILY = "daily"
     WEEKLY_MEMO = "weekly_memo"
     MONTHLY_PLAN = "monthly_plan"
     SYSTEM = "system"

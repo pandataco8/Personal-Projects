@@ -165,6 +165,7 @@ def _base_env(monkeypatch: pytest.MonkeyPatch) -> None:
     for var in (
         "DISCORD_BOT_TOKEN",
         "DISCORD_CHANNEL_ALERTS",
+        "DISCORD_CHANNEL_DAILY",
         "DISCORD_CHANNEL_WEEKLY_MEMO",
         "DISCORD_CHANNEL_MONTHLY_PLAN",
         "DISCORD_CHANNEL_SYSTEM",
