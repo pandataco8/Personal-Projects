@@ -8,7 +8,8 @@ Discord server. The owner places trades manually. The repo is PUBLIC.
 
 Personal context lives outside git:
 - @private/PROFILE.md — the owner's investor profile and current status
-- @private/PLAN.md — the full working plan and checklists
+- `private/GUIDE.md` — how the system works, where things stand, and the
+  roadmap (read it when you need that context)
 Both are gitignored. If they are missing (e.g. a fresh public clone), work
 from this file alone and never ask for or invent personal details.
 
@@ -81,11 +82,12 @@ Current phase: **READ-ONLY.**
 - Decision support only, not financial advice. Say so in the README.
 
 ## Tech stack
-- Python (managed with `uv`), schwab-py, SQLite, APScheduler or systemd timers.
-- Claude Agent SDK: cheap/fast model for triage, stronger model only for the
-  weekly memo, monthly plan and real alerts. Keep running costs low.
-- discord.py bot for messages and follow-up Q&A.
-- News: SEC EDGAR + a free-tier news API.
+- Python (managed with `uv`), schwab-py, SQLite, systemd user timers.
+- Claude API (`anthropic` SDK): used only where language matters (today, the
+  weekly memo). Cheap/fast model for triage, stronger model for memos and real
+  alerts. Keep running costs low.
+- discord.py for messages (follow-up Q&A planned).
+- News (planned): SEC EDGAR + a free-tier news API.
 - `pandas_market_calendars` for US market days/hours; schedule in
   America/New_York.
 - Network: no inbound ports. Schwab OAuth callback `https://127.0.0.1:8182`,
@@ -103,7 +105,7 @@ src/
   notify/discord_bot.py
   scheduler.py
 config/                       # committed examples only
-private/                      # gitignored: PROFILE.md, PLAN.md, ips.yaml
+private/                      # gitignored: PROFILE.md, GUIDE.md, ips.yaml, data
 tests/fixtures/               # synthetic data only
 ```
 

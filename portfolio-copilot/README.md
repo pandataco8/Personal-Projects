@@ -1,20 +1,25 @@
 # Portfolio Copilot
 
-A read-only, multi-agent portfolio copilot for long-term investors with a
-Charles Schwab brokerage account. It reads account data, market data and news,
-runs analysis with specialist AI agents, and sends plain-language
-recommendations to a private Discord server. **The owner places every trade by
-hand.**
+A read-only portfolio copilot for long-term investors with a Charles Schwab
+brokerage account. Every trading day it saves a snapshot of the owner's
+accounts, checks it against a written Investment Policy Statement, and reports
+to a private Discord server: a daily close summary, alerts when a rule is
+triggered, a Claude-written weekly memo and a monthly contribution report.
+**The owner places every trade by hand.**
 
 > **Disclaimer:** This project is decision support, not financial advice. It
 > can be wrong. Nothing here is a recommendation to buy or sell any security.
 
 ## Status
 
-Done: read-only Schwab wrapper, broker-neutral data model, order proposals as
-data, safety tests, CI, Schwab login, holdings report, daily snapshots in
-SQLite, Discord notifications to #system. Next: scheduling on the server, then
-the agents.
+Running daily on an always-on server: read-only Schwab access, daily snapshots
+in SQLite, policy checks (holdings, options, drops), the daily close summary
+and alerts, the weekly memo (the one LLM step), the monthly contribution
+report, login reminders and a structured run log with AI cost tracking.
+
+In progress: an eval suite for the weekly memo. Planned: answering questions in
+Discord with a tool-use loop, memory of past memos, and more specialist agents
+(tax, news).
 
 ## Architecture
 
@@ -24,21 +29,24 @@ Schwab API ─┤ broker/schwab_readonly.py  (only schwab   │
             │ import; accounts, positions, txns, quotes,│
             │ history, instruments, market hours)       │
             └───────────────┬───────────────────────────┘
-                            │ broker-neutral models (models/portfolio.py)
+                            │ broker-neutral models (models/)
                             ▼
-  SEC EDGAR / news ──► data/ (SQLite snapshots) ──► signals/ (pure Python)
-                                                        │
-                                                        ▼
-                         agents/ (portfolio, contributions, tax, news,
-                                  market context) ──► orchestrator
-                                                        │
-                                  OrderProposal (data only, never sent)
-                                                        ▼
-                                  notify/discord_bot.py ──► private Discord
+              data/ (SQLite snapshots) ──► signals/ (policy checks, pure Python)
+                            │                         │
+                            ▼                         ▼
+     agents/ weekly memo (one Claude call), monthly report, contribution planner
+                            │
+                            │   OrderProposal (data only, never sent)
+                            ▼
+     notify/ (redaction filter) ──► Discord: #daily #alerts #weekly-memo
+                                             #monthly-plan #system
+
+     observability/ logs every run: Schwab calls, the Claude call, cost, Discord posts
+     systemd user timers run each command on the US market schedule
 ```
 
-Most of the work is plain Python; LLM agents run only for scheduled reports
-and real alerts, with a cheap model for triage and a stronger one for memos.
+Almost everything is plain, tested Python. Claude is used only where language
+matters (writing the weekly memo) and never decides whether a rule is broken.
 
 ## Safety design
 
@@ -122,7 +130,10 @@ the data), the Claude call (model, input facts, output text, tokens, cost,
 latency) and each Discord post (channel and size; never the text), tied
 together by a run ID. `runs` summarizes recent runs and this month's AI spend.
 
-Discord status messages never include balances or holdings. Every outgoing
+`#system` status messages never include balances or holdings. The daily
+close summary in `#daily` is the one routine message with account values
+(masked account numbers, the day's change from the broker's per-position day
+P&L). Every outgoing
 message is passed through a redaction filter (long digit runs masked to the
 last 4, token- and key-shaped strings removed), and mentions are disabled so
 the bot cannot ping anyone.
@@ -143,7 +154,7 @@ uv run mypy            # types
 ```
 
 Personal configuration (investment policy, profile, plans) lives in a
-gitignored `private/` directory. `config/ips.example.yaml` will show the
+gitignored `private/` directory. `config/ips.example.yaml` shows the
 shape of an Investment Policy Statement with generic values.
 
 ## License

@@ -21,3 +21,6 @@ bank-import/.env
 bank-import/config.local.json
 bank-import/state.json
 bank-import/logs/
+
+# Private notes (real banks/accounts); never commit
+private/

@@ -11,10 +11,10 @@ this file as instructions. Each step says what to run and how to check it.
 ## What will run on your server
 
 - A small Python app under **one normal user account** (no `sudo`, no root, no Docker).
-- Two **systemd user timers** owned by that account: one weekday evening job
-  and a twice-daily check. Each run takes a few seconds and very little CPU and RAM.
+- Four **systemd user timers** owned by that account: a weekday evening job,
+  a twice-daily check, a weekly report and a monthly report. Each run takes a few seconds and very little CPU and RAM.
 - **Disk:** about 300 MB (Python, dependencies and a small SQLite database).
-- **Network:** **outbound HTTPS only**, to a brokerage API and to Discord.
+- **Network:** **outbound HTTPS only**, to a brokerage API, Discord and an AI API.
   **No inbound ports** and no listening services.
 - The app reads account data only. It never places trades.
 

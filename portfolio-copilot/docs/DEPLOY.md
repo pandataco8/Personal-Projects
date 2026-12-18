@@ -1,7 +1,7 @@
 # Deploying to an always-on Ubuntu server
 
 The copilot runs as four systemd **user** timers. No inbound ports are opened;
-the only network traffic is outbound HTTPS to Schwab and Discord.
+the only network traffic is outbound HTTPS to Schwab, Discord and the Claude API.
 
 | Timer | When (US Eastern) | What it does |
 |---|---|---|
@@ -46,8 +46,7 @@ rsync -av --exclude-from=deploy/rsync-exclude.txt ./ user@server:~/portfolio-cop
 Add `-e 'ssh -p PORT'` if SSH is not on port 22, or use a `Host` entry in
 `~/.ssh/config`. Nothing in `private/` is copied: the server does its own
 Schwab login and starts its own snapshot history, and personal notes stay on
-your machine. (Once the repo is on GitHub,
-`git clone` works too.)
+your machine. (`git clone` of the public repo works too.)
 
 ## 3. Copy your policy and create `.env` on the server
 
@@ -87,7 +86,7 @@ cd ~/portfolio-copilot
 ```
 
 The script installs runtime dependencies, tightens permissions (`.env` 600,
-`private/` 700), installs the units with your project path, enables both
+`private/` 700), installs the units with your project path, enables the
 timers, and enables *linger* so they run while you are logged out.
 
 ## 5. Log in to Schwab on the server
