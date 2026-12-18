@@ -11,8 +11,9 @@
     uv run python src/cli.py monthly-report  # Roth room and deposits (--post to send)
     uv run python src/cli.py runs       # recent runs and this month's AI spend
 
-Holdings and balances print only to your terminal. Discord messages from these
-commands are status only (no balances), redacted, and sent to #system.
+Holdings print only to your terminal. #system messages are status only (no
+balances). `analyze --notify` also posts a close summary with account values to
+#daily on trading days. Every Discord message is redacted.
 """
 
 from __future__ import annotations
@@ -21,7 +22,7 @@ import argparse
 import asyncio
 import os
 import sys
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 from decimal import Decimal
 
 from agents.contributions import classify_deposits, contribution_status, load_adjustments
@@ -38,13 +39,14 @@ from broker.schwab_readonly import (
 from config import Settings
 from data.market_calendar import EASTERN, today_eastern
 from data.snapshot import take_snapshot
-from data.storage import SnapshotStore
+from data.storage import SnapshotStore, StoredSnapshot
 from data.transactions import fetch_transactions
 from models.ips import load_policy
 from models.portfolio import Account
 from notify.discord_bot import Channel, DiscordNotifier, DiscordRestTransport
 from notify.messages import (
     alerts_message,
+    daily_close_message,
     error_message,
     login_needs_attention,
     login_status,
@@ -286,11 +288,10 @@ def cmd_analyze(settings: Settings, *, notify: bool) -> int:
         _print_analysis(result, policy.options.min_put_cash_coverage_pct)
         if notify:
             fresh = _new_alerts(store, result, policy.alerts.max_alerts_per_holding_per_day)
+            notifier = _notifier(settings)
             if fresh:
                 asyncio.run(
-                    _notifier(settings).send(
-                        Channel.ALERTS, alerts_message(result.market_date, fresh)
-                    )
+                    notifier.send(Channel.ALERTS, alerts_message(result.market_date, fresh))
                 )
                 now = datetime.now(EASTERN)
                 for f in fresh:
@@ -298,7 +299,38 @@ def cmd_analyze(settings: Settings, *, notify: bool) -> int:
                 print(f"\nPosted {len(fresh)} alert(s) to #alerts.")
             else:
                 print("\nNo new alerts to post.")
+            _post_daily_close(notifier, store, current, fresh)
     return 0
+
+
+DAILY_CLOSE_KEY = "daily_close"
+
+
+def _post_daily_close(
+    notifier: DiscordNotifier,
+    store: SnapshotStore,
+    snapshot: StoredSnapshot,
+    alerts: list[Finding],
+    *,
+    today: date | None = None,
+) -> bool:
+    """Post the close summary to #daily once per market day, for today's snapshot only."""
+    if snapshot.market_date != (today or today_eastern()):
+        print("No snapshot for today, so no #daily message.")
+        return False
+    if store.alert_sent(snapshot.market_date, DAILY_CLOSE_KEY):
+        print("Today's #daily message was already posted.")
+        return False
+    try:
+        asyncio.run(notifier.send(Channel.DAILY, daily_close_message(snapshot, alerts)))
+    except RuntimeError as exc:
+        if "no Discord channel configured" not in str(exc):
+            raise
+        print("Skipped the #daily message: set DISCORD_CHANNEL_DAILY in .env.")
+        return False
+    store.record_alert(snapshot.market_date, DAILY_CLOSE_KEY, datetime.now(EASTERN))
+    print("Posted the close summary to #daily.")
+    return True
 
 
 def cmd_weekly_memo(settings: Settings, *, post: bool, use_ai: bool) -> int:
@@ -446,7 +478,11 @@ def main(argv: list[str] | None = None) -> int:
     memo.add_argument("--post", action="store_true", help="post it to #weekly-memo")
     memo.add_argument("--no-ai", action="store_true", help="facts only; no API call")
     an = sub.add_parser("analyze", help="check the latest snapshot against your policy")
-    an.add_argument("--notify", action="store_true", help="post new alerts to #alerts")
+    an.add_argument(
+        "--notify",
+        action="store_true",
+        help="post new alerts to #alerts and the close summary to #daily",
+    )
     runs = sub.add_parser("runs", help="recent runs and this month's AI spend (from the run log)")
     runs.add_argument("-n", type=int, default=15, help="how many runs to show")
     args = parser.parse_args(argv)

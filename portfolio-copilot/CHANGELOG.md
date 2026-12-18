@@ -5,6 +5,13 @@ Notes for picking up where the last session left off. Newest first.
 ## Unreleased
 
 ### Added
+- **Daily close summary in #daily.** After each trading day's snapshot,
+  `analyze --notify` posts the total and per-account value (masked account
+  numbers) and the day's change, taken from Schwab's per-position day P&L so
+  deposits and sweeps don't count as gains. Triggered rules are listed as
+  🚨 URGENT in the summary and still posted separately to #alerts, whose
+  header is now also marked urgent. Posted once per market day; skipped with
+  a note if `DISCORD_CHANNEL_DAILY` isn't set.
 - **Run log (observability).** Every command is a logged run with a run ID.
   Events go to `private/logs/runs.jsonl` (JSON Lines, owner-only, 90-day
   retention): Schwab calls (endpoint, latency, HTTP status; never response
