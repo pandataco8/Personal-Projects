@@ -210,6 +210,24 @@
     } catch { toast("Couldn't update it. Try again."); }
   }
 
+  // Scheduled income whose date has passed moves to "Awaiting payment" on its own.
+  // Runs when entries load, and again when you come back to the page (for a tab left open overnight).
+  const moving = new Set(); // ids being saved right now, so a store update mid-save doesn't move them twice
+  async function autoAdvance() {
+    if (mode !== "live") return;
+    const due = M.overdueScheduled(entries, isoDay(new Date())).filter((e) => !moving.has(e.id));
+    if (!due.length) return;
+    for (const e of due) moving.add(e.id);
+    let moved = 0;
+    for (const e of due) {
+      try { await put(e.id, { ...strip(e), status: "awaiting", updatedAt: new Date().toISOString() }); moved += 1; }
+      catch { /* leave it scheduled; it's tried again next time */ }
+      finally { moving.delete(e.id); }
+    }
+    if (moved) toast(`Moved ${moved} scheduled ${moved === 1 ? "entry" : "entries"} past ${moved === 1 ? "its" : "their"} date to ${LABEL.awaiting}.`);
+  }
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) autoAdvance(); });
+
   // ---- render -----------------------------------------------------------
   function renderHero(ins, outs) {
     const { paid, coming, spent, net, projected } = M.summarize(entries, period());
@@ -349,7 +367,7 @@
 
   window.createStore().then((s) => {
     store = s;
-    store.subscribe((list) => { entries = list.filter(M.isValid); mode = "live"; render(); },
+    store.subscribe((list) => { entries = list.filter(M.isValid); mode = "live"; render(); autoAdvance(); },
       () => { mode = "error"; render(); });
   }).catch(() => { mode = "unavailable"; render(); });
 }
