@@ -64,6 +64,18 @@ test("statuses move forward one step and stop at paid", () => {
   assert.equal(M.nextStatus("paid"), null);
 });
 
+test("scheduled income past its date is due to move to awaiting payment", () => {
+  const entries = [
+    inc(100, "scheduled", "2026-12-16"), // yesterday: overdue
+    inc(200, "scheduled", "2026-12-17"), // today: not yet
+    inc(300, "scheduled", "2026-12-20"), // future
+    inc(400, "pending", "2026-12-01"),   // other statuses are left alone
+    inc(500, "awaiting", "2026-12-01"),
+    out(600, "2026-12-01"),
+  ];
+  assert.deepEqual(M.overdueScheduled(entries, "2026-12-17").map((e) => e.amount), [100]);
+});
+
 test("isValid rejects bad entries", () => {
   assert.ok(M.isValid(inc(100, "paid")));
   assert.ok(M.isValid(out(100)));

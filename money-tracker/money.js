@@ -62,6 +62,11 @@
     return i >= 0 && i < STATUSES.length - 1 ? STATUSES[i + 1].key : null;
   }
 
+  // Scheduled income whose date has passed (before `today`, "YYYY-MM-DD"): it should now be awaiting payment.
+  function overdueScheduled(entries, today) {
+    return entries.filter((e) => e.kind === "in" && e.status === "scheduled" && e.date < today);
+  }
+
   // A bank charges file (saved by bank-import/fetch.js) -> the money-out entries to add.
   // Skips charges already imported (same importId), so importing the same file twice is safe.
   function planBankImport(entries, file) {
@@ -88,7 +93,7 @@
     return { toAdd, skipped, invalid };
   }
 
-  const api = { STATUSES, toCents, isValid, inPeriod, summarize, unpaidBefore, bySource, nextStatus, planBankImport };
+  const api = { STATUSES, toCents, isValid, inPeriod, summarize, unpaidBefore, bySource, nextStatus, overdueScheduled, planBankImport };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.Money = api;
 })(typeof globalThis !== "undefined" ? globalThis : this);
