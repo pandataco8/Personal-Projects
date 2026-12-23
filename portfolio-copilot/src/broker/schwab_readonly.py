@@ -227,14 +227,27 @@ class SchwabReadOnlyBroker:
             q = body.get("quote")
             if not q:  # Schwab returns {"errors": ...} entries for bad symbols
                 continue
+            # "regular" holds the regular-session (9:30-4:00) figures. "quote" includes
+            # after-hours trades, so it keeps moving until 8 PM. Prefer "regular".
+            r = body.get("regular") or {}
+            at_close = r.get("regularMarketLastPrice") is not None
             quotes[symbol] = Quote(
                 symbol=symbol,
-                last=_dec(q.get("lastPrice")),
+                last=_dec(r["regularMarketLastPrice"] if at_close else q.get("lastPrice")),
                 close=_dec(q.get("closePrice")),
-                net_change=_dec(q.get("netChange")),
-                net_percent_change=_dec(q.get("netPercentChange")),
+                net_change=_dec(
+                    r.get("regularMarketNetChange", q.get("netChange"))
+                    if at_close
+                    else q.get("netChange")
+                ),
+                net_percent_change=_dec(
+                    r.get("regularMarketPercentChange", q.get("netPercentChange"))
+                    if at_close
+                    else q.get("netPercentChange")
+                ),
                 high_52w=_dec_or_none(q.get("52WeekHigh")),
                 low_52w=_dec_or_none(q.get("52WeekLow")),
+                at_close=at_close,
             )
         return quotes
 

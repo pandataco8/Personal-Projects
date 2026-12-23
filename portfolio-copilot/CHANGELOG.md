@@ -4,6 +4,18 @@ Notes for picking up where the last session left off. Newest first.
 
 ## Unreleased
 
+### Fixed
+- **Daily values now describe the 4:00 PM close.** The snapshot runs at 4:20 PM,
+  during after-hours trading, and Schwab's live values and quote fields include
+  after-hours trades, so `#daily` totals moved from one run to the next and didn't
+  match the broker's end-of-day figures. Quotes now use Schwab's regular-session
+  fields (`regularMarketLastPrice`, `regularMarketPercentChange`), and each stock
+  and ETF is re-valued at that closing price, correcting the account total and
+  day's change. Options, cash and money market funds are unchanged. This also
+  makes drop alerts and weekly moves use the close. Snapshots saved before
+  2026-12-23 keep their 4:20 PM values. `holdings` shows the close-based and
+  live totals after the close.
+
 ### Added
 - **Memo history.** Every weekly memo that is posted is saved to a new `memos`
   table in the snapshot database (append-only): the text as posted (redacted),
