@@ -9,6 +9,7 @@ from enum import StrEnum
 from broker.base import Broker
 from data.market_calendar import EASTERN, market_close, today_eastern
 from data.storage import SnapshotStore
+from data.valuation import value_at_close
 from signals.instruments import parse_option_symbol
 
 
@@ -53,6 +54,8 @@ def take_snapshot(
         if p.asset_type == "OPTION" and (c := parse_option_symbol(p.symbol)) is not None
     }
     quotes = broker.get_quotes(sorted(symbols))
+    # Describe the close, not whatever after-hours prices are at the moment we run.
+    accounts = value_at_close(accounts, quotes)
     snapshot_id = store.save(day, now, accounts, quotes)
     return SnapshotResult(
         market_date=day,

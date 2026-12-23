@@ -149,7 +149,13 @@ the bot cannot ping anyone.
 
 Snapshots go to a local SQLite database (`SNAPSHOT_DB_PATH`, default
 `private/portfolio.db`), created owner-only, holding masked account numbers
-only. One snapshot is kept per trading day; re-running the same day replaces it. The schema is
+only. A snapshot describes the **4:00 PM close**: the broker's live values keep
+moving with after-hours trades until 8 PM, so each stock and ETF is re-valued at
+its regular-session closing price, and the account total and day's change are
+corrected by the same difference (`src/data/valuation.py`). Options, cash and
+money market funds are kept as reported. Daily moves and drop alerts use the
+regular-session change too. After the close, `holdings` shows both the
+close-based total and the live after-hours one. One snapshot is kept per trading day; re-running the same day replaces it. The schema is
 versioned; opening an older database upgrades it in place (version 1 → 2 adds
 the memos table and keeps every snapshot), and an unknown version is refused.
 

@@ -48,6 +48,7 @@ from data.market_calendar import EASTERN, today_eastern
 from data.snapshot import take_snapshot
 from data.storage import SnapshotStore, StoredSnapshot
 from data.transactions import fetch_transactions
+from data.valuation import value_at_close
 from models.ips import load_policy
 from models.portfolio import Account
 from notify.discord_bot import Channel, DiscordNotifier, DiscordRestTransport
@@ -140,11 +141,18 @@ def cmd_holdings(settings: Settings) -> int:
     broker = _ready_broker(settings)
     if broker is None:
         return 1
-    accounts = broker.get_accounts()
+    live = broker.get_accounts()
+    held = {p.symbol for a in live for p in a.positions if p.asset_type != "OPTION"}
+    accounts = value_at_close(live, broker.get_quotes(sorted(held)))
     for a in accounts:
         _print_account(a)
     grand = sum((a.balances.liquidation_value for a in accounts), Decimal("0"))
-    print(f"\nAll accounts: {_money(grand)}")
+    live_total = sum((a.balances.liquidation_value for a in live), Decimal("0"))
+    if grand == live_total:
+        print(f"\nAll accounts: {_money(grand)}")
+    else:  # after the close: after-hours trades move the live value, not the close
+        print(f"\nAll accounts at the 4:00 PM close: {_money(grand)}")
+        print(f"Live, including after-hours trades: {_money(live_total)}")
     print(_login_age_note(settings))
     print("\n(Expense ratios come in a later step. Decision support only, not financial advice.)")
     return 0

@@ -67,6 +67,11 @@ class Account:
 
 @dataclass(frozen=True)
 class Quote:
+    """A price. After the close, ``last`` and the changes are the official 4:00 PM
+    regular-session figures when the broker provides them (``at_close``), so
+    after-hours trades don't move daily values or alerts. ``close`` is the
+    previous session's close."""
+
     symbol: str
     last: Decimal
     close: Decimal
@@ -74,6 +79,7 @@ class Quote:
     net_percent_change: Decimal
     high_52w: Decimal | None = None
     low_52w: Decimal | None = None
+    at_close: bool = False  # last/net_change are regular-session figures
 
 
 @dataclass(frozen=True)
