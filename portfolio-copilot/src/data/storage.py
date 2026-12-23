@@ -1,4 +1,4 @@
-"""SQLite storage for daily portfolio snapshots.
+"""SQLite storage for daily portfolio snapshots and posted weekly memos.
 
 The database lives in the gitignored ``private/`` folder and is created
 owner-only. Only masked account numbers are stored. Money is stored as TEXT
@@ -18,7 +18,7 @@ from pathlib import Path
 
 from models.portfolio import Account, AccountKind, Balances, Position, Quote
 
-SCHEMA_VERSION = 1
+SCHEMA_VERSION = 2  # 2: memos table (memo history)
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS schema_version (version INTEGER NOT NULL);
@@ -71,6 +71,24 @@ CREATE TABLE IF NOT EXISTS alerts_sent (
     sent_at     TEXT NOT NULL,
     PRIMARY KEY (market_date, alert_key)
 );
+
+-- Every weekly memo actually posted, append-only (a re-post adds a row).
+CREATE TABLE IF NOT EXISTS memos (
+    id              INTEGER PRIMARY KEY,
+    week_end        TEXT NOT NULL,   -- YYYY-MM-DD, the market day the memo covers
+    posted_at       TEXT NOT NULL,   -- ISO 8601 with offset
+    memo_text       TEXT NOT NULL,   -- the full message as posted (after redaction)
+    summary_text    TEXT,            -- Claude's part only; NULL if facts-only
+    facts_text      TEXT NOT NULL,   -- the exact facts Claude was given
+    model           TEXT,            -- model that answered; NULL if no AI
+    prompt_sha      TEXT,            -- which version of the memo prompt
+    input_tokens    INTEGER,
+    output_tokens   INTEGER,
+    cost_usd        TEXT,            -- Decimal as TEXT
+    fallback_reason TEXT,            -- why the AI part was missing, if it was
+    run_id          TEXT             -- links to the run log
+);
+CREATE INDEX IF NOT EXISTS memos_by_week ON memos (week_end);
 """
 
 
@@ -80,6 +98,49 @@ def _text(value: Decimal | None) -> str | None:
 
 def _dec(value: str | None) -> Decimal | None:
     return None if value is None else Decimal(value)
+
+
+@dataclass(frozen=True)
+class StoredMemo:
+    id: int
+    week_end: date
+    posted_at: datetime
+    memo_text: str
+    summary_text: str | None
+    facts_text: str
+    model: str | None
+    prompt_sha: str | None
+    input_tokens: int | None
+    output_tokens: int | None
+    cost_usd: Decimal | None
+    fallback_reason: str | None
+    run_id: str | None
+
+
+_MEMO_COLUMNS = (
+    "id, week_end, posted_at, memo_text, summary_text, facts_text, model, prompt_sha,"
+    " input_tokens, output_tokens, cost_usd, fallback_reason, run_id"
+)
+
+
+def _memo(row: tuple[object, ...]) -> StoredMemo:
+    (id_, week_end, posted_at, memo_text, summary_text, facts_text, model, prompt_sha,
+     input_tokens, output_tokens, cost_usd, fallback_reason, run_id) = row  # fmt: skip
+    return StoredMemo(
+        id=int(str(id_)),
+        week_end=date.fromisoformat(str(week_end)),
+        posted_at=datetime.fromisoformat(str(posted_at)),
+        memo_text=str(memo_text),
+        summary_text=None if summary_text is None else str(summary_text),
+        facts_text=str(facts_text),
+        model=None if model is None else str(model),
+        prompt_sha=None if prompt_sha is None else str(prompt_sha),
+        input_tokens=None if input_tokens is None else int(str(input_tokens)),
+        output_tokens=None if output_tokens is None else int(str(output_tokens)),
+        cost_usd=_dec(None if cost_usd is None else str(cost_usd)),
+        fallback_reason=None if fallback_reason is None else str(fallback_reason),
+        run_id=None if run_id is None else str(run_id),
+    )
 
 
 @dataclass(frozen=True)
@@ -127,8 +188,15 @@ class SnapshotStore:
             row = c.execute("SELECT version FROM schema_version").fetchone()
             if row is None:
                 c.execute("INSERT INTO schema_version (version) VALUES (?)", (SCHEMA_VERSION,))
+            elif row[0] == 1:
+                # 1 -> 2 adds the memos table, which the script above just created.
+                # Existing snapshot tables are unchanged.
+                c.execute("UPDATE schema_version SET version = ?", (SCHEMA_VERSION,))
             elif row[0] != SCHEMA_VERSION:
                 raise RuntimeError(f"unsupported snapshot schema version {row[0]}")
+
+    def schema_version(self) -> int:
+        return int(self._conn.execute("SELECT version FROM schema_version").fetchone()[0])
 
     def save(
         self,
@@ -221,6 +289,73 @@ class SnapshotStore:
             (market_date.isoformat(), key),
         ).fetchone()
         return row is not None
+
+    # -- memo history -----------------------------------------------------------------
+
+    def save_memo(
+        self,
+        *,
+        week_end: date,
+        posted_at: datetime,
+        memo_text: str,
+        facts_text: str,
+        summary_text: str | None = None,
+        model: str | None = None,
+        prompt_sha: str | None = None,
+        input_tokens: int | None = None,
+        output_tokens: int | None = None,
+        cost_usd: Decimal | None = None,
+        fallback_reason: str | None = None,
+        run_id: str | None = None,
+    ) -> int:
+        """Record a posted memo. Append-only: posting the same week again adds a row."""
+        with self._tx() as c:
+            cur = c.execute(
+                "INSERT INTO memos (week_end, posted_at, memo_text, summary_text, facts_text,"
+                " model, prompt_sha, input_tokens, output_tokens, cost_usd, fallback_reason,"
+                " run_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                (
+                    week_end.isoformat(),
+                    posted_at.isoformat(),
+                    memo_text,
+                    summary_text,
+                    facts_text,
+                    model,
+                    prompt_sha,
+                    input_tokens,
+                    output_tokens,
+                    _text(cost_usd),
+                    fallback_reason,
+                    run_id or None,
+                ),
+            )
+        assert cur.lastrowid is not None
+        return cur.lastrowid
+
+    def memos(self, limit: int = 20) -> list[StoredMemo]:
+        """Most recent posted memos first."""
+        rows = self._conn.execute(
+            f"SELECT {_MEMO_COLUMNS} FROM memos ORDER BY posted_at DESC, id DESC LIMIT ?",
+            (limit,),
+        )
+        return [_memo(r) for r in rows]
+
+    def memo(self, memo_id: int) -> StoredMemo | None:
+        row = self._conn.execute(
+            f"SELECT {_MEMO_COLUMNS} FROM memos WHERE id = ?", (memo_id,)
+        ).fetchone()
+        return None if row is None else _memo(row)
+
+    def latest_memo(self, week_end: date) -> StoredMemo | None:
+        """The newest memo posted for ``week_end`` (re-posts replace nothing)."""
+        row = self._conn.execute(
+            f"SELECT {_MEMO_COLUMNS} FROM memos WHERE week_end = ?"
+            " ORDER BY posted_at DESC, id DESC LIMIT 1",
+            (week_end.isoformat(),),
+        ).fetchone()
+        return None if row is None else _memo(row)
+
+    # -- snapshots ------------------------------------------------------------------
 
     def market_dates(self) -> list[date]:
         rows = self._conn.execute("SELECT market_date FROM snapshots ORDER BY market_date")
