@@ -39,6 +39,12 @@ The investor's policy:
 
 Rules for the memo:
 - Use only the facts provided. Never invent numbers, prices, news or dates.
+- Never calculate new numbers: no sums, differences or percentages of your own.
+  Use the figures exactly as given.
+- If any alert was sent this week, the bottom line names it. Never call a week
+  with an alert "quiet".
+- Don't suggest optional trades ("you could buy more", "you could sell a put")
+  unless a fact this week calls for one.
 - No dollar balances and no account numbers. Percentages and per-share figures are fine.
 - If you suggest any action, state what to do, why, the main risk, and what
   would change the view, in plain language. Most weeks need no action.

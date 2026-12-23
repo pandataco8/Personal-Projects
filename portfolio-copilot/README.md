@@ -17,9 +17,12 @@ in SQLite, policy checks (holdings, options, drops), the daily close summary
 and alerts, the weekly memo (the one LLM step), the monthly contribution
 report, login reminders and a structured run log with AI cost tracking.
 
-In progress: an eval suite for the weekly memo. Planned: answering questions in
-Discord with a tool-use loop, memory of past memos, and more specialist agents
-(tax, news).
+The weekly memo has an eval suite: 16 synthetic weeks scored by three code
+checks and an LLM judge. Fixing what it found raised the pass rate from 69%
+(22/32, two runs) to 100% (16/16); see
+[evals/weekly_memo/RESULTS.md](evals/weekly_memo/RESULTS.md). Planned: answering
+questions in Discord with a tool-use loop, memory of past memos, and more
+specialist agents (tax, news).
 
 ## Architecture
 
@@ -152,6 +155,24 @@ uv run pytest          # tests on synthetic fixtures only
 uv run ruff check .    # lint
 uv run mypy            # types
 ```
+
+The weekly memo eval (`evals/weekly_memo/`) calls the Claude API, so it costs a
+little (about $0.30 for all 16 cases) and needs `ANTHROPIC_API_KEY`:
+
+```bash
+uv run python evals/weekly_memo/run.py --approve-harness --selftest  # judge must fail bad memos
+uv run python evals/weekly_memo/run.py                               # all 16 cases
+uv run python evals/weekly_memo/run.py --variant v2                  # a new variant
+uv run python evals/weekly_memo/run.py --variant v2 --regrade        # re-score saved memos
+```
+
+The self-test checks the judge from both sides: a known-good memo must pass and
+four known-bad memos must fail. `--regrade` re-scores a variant's saved memos with
+the current graders (judge calls only), so runs can be compared under one judge.
+
+The runner refuses to score if the eval or memo code changed since the last
+`--approve-harness`. Results are written per variant under `evals/weekly_memo/`
+and are not committed; the summary lives in `RESULTS.md`.
 
 Personal configuration (investment policy, profile, plans) lives in a
 gitignored `private/` directory. `config/ips.example.yaml` shows the

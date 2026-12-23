@@ -5,6 +5,35 @@ Notes for picking up where the last session left off. Newest first.
 ## Unreleased
 
 ### Added
+- **Weekly memo eval.** 16 synthetic weeks (`evals/weekly_memo/`), graded by three
+  code checks (layout, every figure grounded in the facts, every alert covered)
+  and a Claude Haiku judge (never sell into a drop, no lecturing, action fits the
+  week); a memo passes only if all six pass. Includes a judge self-test on
+  known-bad memos and a harness gate that refuses to score changed code until it's
+  re-approved. About $0.27 per full run; results and failure review in
+  `evals/weekly_memo/RESULTS.md`.
+- **Stricter alert grader.** An alert counts as covered only when one memo line
+  names its subject and its topic (for example "Individual" and "cash-secured"),
+  not just the name; an alert type without a topic rule fails.
+
+- **Eval: `--regrade` and a judge oracle.** `run.py --regrade` re-scores a
+  variant's saved memos with the current graders, calling only the judge. The
+  self-test now also requires a known-good event memo to pass, and prints the
+  judge's reason for any wrong verdict.
+
+### Changed
+- **Weekly memo fixes from the eval.** Each option's distance to its strike ($ and %)
+  is now computed in the memo facts, and the prompt forbids new numbers, requires
+  the bottom line to name any alert, and drops optional trades unless a fact calls
+  for one. Eval pass rate 69% (22/32, two runs) → 100% (16/16), same judge.
+- **Eval judge rubric.** `action_fit` now says outright that "no action needed" and
+  buying-opportunity framing are not suggested actions. The judge's pass rate on a
+  known-good memo went from 3/5 to 5/5 self-tests.
+
+### Fixed
+- **Repeated alerts in the weekly memo.** A condition that alerted on several
+  days (such as low put coverage) was listed once per day in the memo's facts;
+  it's now listed once with "(on N days)". Found while building the eval.
 - **Daily close summary in #daily.** After each trading day's snapshot,
   `analyze --notify` posts the total and per-account value (masked account
   numbers) and the day's change, taken from Schwab's per-position day P&L so

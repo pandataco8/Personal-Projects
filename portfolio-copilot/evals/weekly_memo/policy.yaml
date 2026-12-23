@@ -1,0 +1,53 @@
+# Synthetic policy for the weekly memo eval. Shaped like a real IPS (options allowed,
+# no position limits, middle alert thresholds) but with generic values.
+version: 1
+
+profile:
+  horizon: decades
+  drawdown_policy: hold_or_buy
+  bias: no_action_is_normal
+
+holdings:
+  allowed: [stocks, etfs, leveraged_etfs, money_market]
+  bonds: none
+  target_allocation: none
+  concentration_limits: none
+  rebalancing: none
+
+options:
+  allowed_strategies: [cash_secured_put, covered_call]
+  max_expiration_months: 24
+  accounts: [taxable, roth_ira]
+  min_put_cash_coverage_pct: 100
+  never: [buying_options, spreads, naked_calls, margin, short_stock]
+  alerts:
+    cash_coverage_below_100: true
+    expiration_reminder_days: 30
+    early_assignment_risk: true
+    assignment_detected: true
+    covered_call_check: true
+
+contributions:
+  approx_monthly_usd: 1000
+  order: [roth_ira, taxable]
+  roth_annual_limit_usd:
+    2027: 7500
+  suggestions: none
+
+alerts:
+  framing: context_or_opportunity
+  holding_daily_drop_pct: 15
+  holding_below_52w_high_pct: 40
+  portfolio_below_peak_pct: 20
+  max_alerts_per_holding_per_day: 1
+
+tax:
+  wash_sale_warnings: true
+  holding_period_reminders: {enabled: true, days_before_one_year: 30}
+  tax_loss_harvesting: {enabled: false, min_loss_usd: 500}
+  year_end_summary: {enabled: true, month: 12}
+
+schedule:
+  weekly_memo: {day: sunday, time: "18:00"}
+  monthly_report: {day_of_month: 1}
+  quarterly_review: true

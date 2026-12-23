@@ -12,6 +12,8 @@ tokens*
 logs/
 *.log
 exports/
+evals/weekly_memo/*/
+evals/weekly_memo/_state.json
 
 # Python
 __pycache__/
