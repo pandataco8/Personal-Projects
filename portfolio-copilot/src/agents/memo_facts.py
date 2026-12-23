@@ -34,6 +34,33 @@ def _signed(value: Decimal | None) -> str:
     return "n/a" if value is None else f"{value:+.1f}%"
 
 
+def strike_distance(price: Decimal | None, strike: Decimal) -> str:
+    """How far the stock is from the option's strike, in $ and % of the strike.
+
+    Computed here so the memo model never has to do this arithmetic itself.
+    """
+    if price is None:
+        return "distance to strike unknown"
+    gap = price - strike
+    if gap == 0:
+        return f"exactly at the ${strike:,.2f} strike"
+    side = "above" if gap > 0 else "below"
+    return (
+        f"${abs(gap):,.2f}/share ({abs(gap) / strike * 100:.1f}%) {side} the ${strike:,.2f} strike"
+    )
+
+
+def _dedupe_alerts(alerts: list[Finding]) -> list[tuple[str, int]]:
+    """A condition that alerts on several days (e.g. low put coverage) is listed once,
+    with its first message and the number of days it alerted."""
+    first: dict[str, str] = {}
+    days: dict[str, int] = {}
+    for f in alerts:
+        first.setdefault(f.key, f.message)
+        days[f.key] = days.get(f.key, 0) + 1
+    return [(first[key], days[key]) for key in first]
+
+
 def _load_window(
     store: SnapshotStore, week_end: date
 ) -> tuple[list[StoredSnapshot], StoredSnapshot | None]:
@@ -94,9 +121,10 @@ def build_facts(store: SnapshotStore, policy: Policy, week_end: date) -> MemoFac
         status = "in the money" if o.in_the_money else "out of the money"
         tv = f"time value ${o.time_value:,.2f}/share" if o.time_value is not None else "no quote"
         under = f"underlying ${o.underlying_price:,.2f}" if o.underlying_price is not None else ""
+        where = strike_distance(o.underlying_price, o.contract.strike)
         lines.append(
-            f"- {o.account_alias}: short {o.contracts} x {o.label}; {status}, {under}, {tv}, "
-            f"{o.days_to_expiry} days to expiration"
+            f"- {o.account_alias}: short {o.contracts} x {o.label}; {status}, {under}, "
+            f"{where}, {tv}, {o.days_to_expiry} days to expiration"
         )
     minimum = policy.options.min_put_cash_coverage_pct
     for alias, pct in latest.put_coverage_pct.items():
@@ -104,7 +132,10 @@ def build_facts(store: SnapshotStore, policy: Policy, week_end: date) -> MemoFac
         lines.append(f"- Put cash coverage, {alias}: {pct:.0f}% ({ok} the {minimum:.0f}% policy)")
 
     lines += ["", "ALERTS SENT THIS WEEK"]
-    lines += [f"- {f.message}" for f in week_alerts] or ["- None."]
+    lines += [
+        f"- {message}" + (f" (on {days} days)" if days > 1 else "")
+        for message, days in _dedupe_alerts(week_alerts)
+    ] or ["- None."]
 
     lines += ["", "NOTES FROM THE LATEST CHECK"]
     notes = latest.by_severity(Severity.WATCH) + latest.by_severity(Severity.INFO)

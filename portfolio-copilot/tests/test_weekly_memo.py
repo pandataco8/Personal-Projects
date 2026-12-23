@@ -12,7 +12,7 @@ import anthropic
 import httpx2
 import pytest
 
-from agents.memo_facts import build_facts
+from agents.memo_facts import build_facts, strike_distance
 from agents.weekly_memo import (
     DEFAULT_MODEL,
     MemoSummary,
@@ -190,3 +190,44 @@ def test_single_snapshot_week_shows_no_fake_changes(tmp_path: Path) -> None:
         facts = build_facts(one, POLICY, FRI)
     assert facts is not None
     assert "week n/a" in facts.text and "+0.0%" not in facts.text
+
+
+def test_repeated_alerts_are_listed_once_with_a_day_count(tmp_path: Path) -> None:
+    """Low put coverage alerts every day it persists; the memo lists it once."""
+    with SnapshotStore(tmp_path / "cov.db") as cov:
+        for day in (date(2027, 3, 1), date(2027, 3, 2), date(2027, 3, 3)):
+            s = snap([pos(PUT, "-2", "-600", "OPTION")], cash="9000", day=day,
+                     quotes=[quote("FAKE", "55")])  # fmt: skip
+            cov.save(day, s.taken_at, s.accounts, s.quotes)
+        facts = build_facts(cov, POLICY, date(2027, 3, 3))
+    assert facts is not None
+    assert len(facts.week_alerts) == 3  # the raw alerts are kept for analysis
+    section = facts.text.split("ALERTS SENT THIS WEEK")[1].split("NOTES")[0]
+    assert section.count("cover 90%") == 1 and "(on 3 days)" in section
+
+
+def test_strike_distance_is_computed_in_code_not_by_the_model() -> None:
+    assert strike_distance(D("101"), D("90")) == "$11.00/share (12.2%) above the $90.00 strike"
+    assert strike_distance(D("101"), D("110")) == "$9.00/share (8.2%) below the $110.00 strike"
+    assert strike_distance(D("50"), D("50")) == "exactly at the $50.00 strike"
+    assert strike_distance(None, D("50")) == "distance to strike unknown"
+
+
+def test_option_lines_include_the_distance_to_strike(tmp_path: Path) -> None:
+    with SnapshotStore(tmp_path / "opt.db") as db:
+        s = snap([pos(PUT, "-1", "-300", "OPTION")], cash="9000", day=FRI,
+                 quotes=[quote("FAKE", "55")])  # fmt: skip
+        db.save(FRI, s.taken_at, s.accounts, s.quotes)
+        facts = build_facts(db, POLICY, FRI)
+    assert facts is not None
+    options = facts.text.split("OPTIONS")[1].split("ALERTS")[0]
+    assert "$5.00/share (10.0%) above the $50.00 strike" in options
+
+
+def test_prompt_keeps_the_rules_the_eval_found_were_needed() -> None:
+    """Rules added after the baseline eval (see evals/weekly_memo/RESULTS.md)."""
+    from agents.weekly_memo import SYSTEM_PROMPT
+
+    assert "Never calculate new numbers" in SYSTEM_PROMPT
+    assert "the bottom line names it" in SYSTEM_PROMPT
+    assert "Don't suggest optional trades" in SYSTEM_PROMPT
