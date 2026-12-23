@@ -5,6 +5,13 @@ Notes for picking up where the last session left off. Newest first.
 ## Unreleased
 
 ### Added
+- **Memo history.** Every weekly memo that is posted is saved to a new `memos`
+  table in the snapshot database (append-only): the text as posted (redacted),
+  the exact facts given to the model, model, prompt hash, tokens, cost, the
+  reason if the AI part was missing, and the run ID. Previews and failed posts
+  aren't saved. New `memos` command lists them (`--show ID`, `--week DATE`).
+  Schema version 2; version-1 databases upgrade in place and keep their
+  snapshots.
 - **Weekly memo eval.** 16 synthetic weeks (`evals/weekly_memo/`), graded by three
   code checks (layout, every figure grounded in the facts, every alert covered)
   and a Claude Haiku judge (never sell into a drop, no lecturing, action fits the

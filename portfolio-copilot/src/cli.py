@@ -8,6 +8,7 @@
     uv run python src/cli.py login-check --notify  # remind in #system on day 6+
     uv run python src/cli.py analyze    # check the latest snapshot against your policy
     uv run python src/cli.py weekly-memo  # preview the weekly memo (--post to send)
+    uv run python src/cli.py memos        # posted memos (--show ID for one in full)
     uv run python src/cli.py monthly-report  # Roth room and deposits (--post to send)
     uv run python src/cli.py runs       # recent runs and this month's AI spend
 
@@ -26,9 +27,15 @@ from datetime import UTC, date, datetime
 from decimal import Decimal
 
 from agents.contributions import classify_deposits, contribution_status, load_adjustments
-from agents.memo_facts import build_facts
+from agents.memo_facts import MemoFacts, build_facts
 from agents.monthly_report import compose_monthly_report, month_bounds, previous_month
-from agents.weekly_memo import MemoSummary, MemoUnavailable, compose_memo, summarize
+from agents.weekly_memo import (
+    SYSTEM_PROMPT_SHA,
+    MemoSummary,
+    MemoUnavailable,
+    compose_memo,
+    summarize,
+)
 from broker.schwab_readonly import (
     TOKEN_LIFETIME_DAYS,
     SchwabReadOnlyBroker,
@@ -53,6 +60,8 @@ from notify.messages import (
     online_message,
     snapshot_message,
 )
+from notify.redact import redact
+from observability import runlog
 from observability.runlog import read_events, start_run
 from observability.summary import month_llm_spend, summarize_runs
 from signals.portfolio_checks import Analysis, Finding, Severity, analyze
@@ -360,10 +369,81 @@ def cmd_weekly_memo(settings: Settings, *, post: bool, use_ai: bool) -> int:
     memo = compose_memo(facts, summary, reason)
     print("\n" + memo)
     if post:
-        asyncio.run(_notifier(settings).send(Channel.WEEKLY_MEMO, memo))
-        print("\nPosted to #weekly-memo.")
+        with SnapshotStore(settings.snapshot_db_path) as store:
+            memo_id = _post_weekly_memo(_notifier(settings), store, facts, summary, reason)
+        print(f"\nPosted to #weekly-memo and saved as memo {memo_id}.")
         if use_ai and summary is None:
             _post_system(settings, f"⚠️ Weekly memo sent without AI summary: {reason}.")
+    return 0
+
+
+def _post_weekly_memo(
+    notifier: DiscordNotifier,
+    store: SnapshotStore,
+    facts: MemoFacts,
+    summary: MemoSummary | None,
+    reason: str | None,
+    *,
+    now: datetime | None = None,
+) -> int:
+    """Post the memo, then save it to memo history. Only memos that were actually
+    posted are saved, as the redacted text Discord received."""
+    memo = compose_memo(facts, summary, reason)
+    asyncio.run(notifier.send(Channel.WEEKLY_MEMO, memo))
+    return store.save_memo(
+        week_end=facts.week_end,
+        posted_at=now or datetime.now(EASTERN),
+        memo_text=redact(memo),
+        facts_text=facts.text,
+        summary_text=summary.text if summary else None,
+        model=summary.model if summary else None,
+        prompt_sha=SYSTEM_PROMPT_SHA if summary else None,
+        input_tokens=summary.input_tokens if summary else None,
+        output_tokens=summary.output_tokens if summary else None,
+        cost_usd=summary.estimated_cost_usd if summary else None,
+        fallback_reason=None if summary else reason,
+        run_id=runlog.current().run_id,
+    )
+
+
+def cmd_memos(settings: Settings, *, show: int | None, week: str | None, limit: int) -> int:
+    """List posted memos, or print one in full (terminal only)."""
+    if not settings.snapshot_db_path.exists():
+        print("No database yet; no memos have been posted.")
+        return 1
+    with SnapshotStore(settings.snapshot_db_path) as store:
+        if show is not None or week is not None:
+            m = (
+                store.memo(show)
+                if show is not None
+                else store.latest_memo(date.fromisoformat(week or ""))
+            )
+            if m is None:
+                print("No such memo.")
+                return 1
+            ai = (
+                f"{m.model}, prompt {m.prompt_sha}, {m.input_tokens} in / {m.output_tokens} out"
+                f" tokens, ${m.cost_usd:.3f}"
+                if m.model
+                else f"facts only ({m.fallback_reason or 'no AI'})"
+            )
+            posted = m.posted_at.astimezone(EASTERN)
+            print(f"Memo {m.id}: week ending {m.week_end}, posted {posted:%Y-%m-%d %H:%M %Z}")
+            print(f"AI: {ai}; run {m.run_id or '-'}\n")
+            print(m.memo_text)
+            return 0
+        rows = store.memos(limit)
+    if not rows:
+        print("No memos posted yet. They're saved from the next weekly-memo --post.")
+        return 0
+    print(f"{'id':>4}  {'week end':<10}  {'posted':<16}  {'model':<18}  cost")
+    for m in rows:
+        cost = f"${m.cost_usd:.3f}" if m.cost_usd is not None else "-"
+        print(
+            f"{m.id:>4}  {m.week_end}  {m.posted_at:%Y-%m-%d %H:%M}  "
+            f"{m.model or 'facts only':<18}  {cost}"
+        )
+    print("\nShow one: memos --show ID, or memos --week YYYY-MM-DD")
     return 0
 
 
@@ -477,6 +557,10 @@ def main(argv: list[str] | None = None) -> int:
     memo = sub.add_parser("weekly-memo", help="write the weekly memo (Claude summary + facts)")
     memo.add_argument("--post", action="store_true", help="post it to #weekly-memo")
     memo.add_argument("--no-ai", action="store_true", help="facts only; no API call")
+    memos = sub.add_parser("memos", help="list posted weekly memos, or show one in full")
+    memos.add_argument("--show", type=int, metavar="ID", help="print memo ID in full")
+    memos.add_argument("--week", metavar="YYYY-MM-DD", help="print the latest memo for a week")
+    memos.add_argument("-n", type=int, default=20, help="how many memos to list")
     an = sub.add_parser("analyze", help="check the latest snapshot against your policy")
     an.add_argument(
         "--notify",
@@ -511,6 +595,8 @@ def _dispatch(args: argparse.Namespace, settings: Settings) -> int:
         return cmd_monthly_report(settings, post=args.post, month=args.month, details=args.details)
     if args.command == "weekly-memo":
         return cmd_weekly_memo(settings, post=args.post, use_ai=not args.no_ai)
+    if args.command == "memos":
+        return cmd_memos(settings, show=args.show, week=args.week, limit=args.n)
     if args.command == "analyze":
         return cmd_analyze(settings, notify=args.notify)
     if args.command == "snapshots":

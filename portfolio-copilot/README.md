@@ -20,9 +20,9 @@ report, login reminders and a structured run log with AI cost tracking.
 The weekly memo has an eval suite: 16 synthetic weeks scored by three code
 checks and an LLM judge. Fixing what it found raised the pass rate from 69%
 (22/32, two runs) to 100% (16/16); see
-[evals/weekly_memo/RESULTS.md](evals/weekly_memo/RESULTS.md). Planned: answering
-questions in Discord with a tool-use loop, memory of past memos, and more
-specialist agents (tax, news).
+[evals/weekly_memo/RESULTS.md](evals/weekly_memo/RESULTS.md). Posted memos are kept
+in a memo history. Planned: answering questions in Discord with a tool-use
+loop, and more specialist agents (tax, news).
 
 ## Architecture
 
@@ -104,6 +104,7 @@ uv run python src/cli.py discord-test       # post "online" to #system
 uv run python src/cli.py analyze            # check the latest snapshot against your IPS
 uv run python src/cli.py analyze --notify   # post new alerts to #alerts and the close summary to #daily
 uv run python src/cli.py weekly-memo        # preview the weekly memo (--post to send, --no-ai for facts only)
+uv run python src/cli.py memos              # posted memos; --show ID or --week YYYY-MM-DD for one in full
 uv run python src/cli.py monthly-report     # Roth room, deposits, next deposit (--post to send)
 uv run python src/cli.py runs               # recent runs and this month's AI spend
 ```
@@ -120,6 +121,11 @@ the week's facts (percentages and per-share figures only, never balances or
 account numbers), and one Claude call turns them into a short plain-language
 note. If the API call fails or is declined, the memo is still sent with the
 facts alone and `#system` is told why.
+
+Every memo that is posted is saved to memo history (a `memos` table in the
+same SQLite database, append-only): the text as posted, the exact facts the
+model was given, the model, prompt version, tokens, cost and run ID. Previews
+aren't saved. `memos` lists them and shows one in full.
 
 The monthly report (plain Python, no LLM) reads deposits from the
 transaction history and tracks Roth IRA contributions per tax year against
@@ -143,7 +149,9 @@ the bot cannot ping anyone.
 
 Snapshots go to a local SQLite database (`SNAPSHOT_DB_PATH`, default
 `private/portfolio.db`), created owner-only, holding masked account numbers
-only. One snapshot is kept per trading day; re-running the same day replaces it.
+only. One snapshot is kept per trading day; re-running the same day replaces it. The schema is
+versioned; opening an older database upgrades it in place (version 1 → 2 adds
+the memos table and keeps every snapshot), and an unknown version is refused.
 
 To run it on an always-on Ubuntu server with systemd timers, see
 [docs/DEPLOY.md](docs/DEPLOY.md).
